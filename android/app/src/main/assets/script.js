@@ -184,7 +184,7 @@ function renderSidebar() {
 
 function renderChat() {
   const session = getCurrentSession();
-  chatTitle.innerHTML = session.title === "New Mission" ? 'SYED <span>JARVIS</span>' : session.title;
+  chatTitle.innerHTML = session.title === "New Mission" ? 'SYED' : session.title;
   messages.innerHTML = '<div class="ai-msg">Systems online Boss! Main offline aur online dono modes mein taiyaar hoon. Aap mujhse phone control (Flashlight, WiFi, Apps, Battery) ya koi bhi sawaal pooch sakte hain.</div>';
 
   session.msgs.forEach(m => {
@@ -377,7 +377,7 @@ function renderSidebar() {
 
 function renderChat() {
   const session = getCurrentSession();
-  chatTitle.innerHTML = session.title === "New Mission" ? 'SYED <span>JARVIS</span>' : session.title;
+  chatTitle.innerHTML = session.title === "New Mission" ? 'SYED' : session.title;
   messages.innerHTML = '<div class="ai-msg">Systems online Boss! Main offline aur online dono modes mein taiyaar hoon. Aap mujhse phone control (Flashlight, WiFi, Apps, Battery) ya koi bhi sawaal pooch sakte hain.</div>';
 
   session.msgs.forEach(m => {
@@ -421,7 +421,7 @@ async function askWithFallback(conversationHistory) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: "You are J.A.R.V.I.S. (SYED AI), an intelligent, calm, futuristic personal AI assistant. Address the user as Boss naturally, keep answers crisp and practical in Hindi, Hinglish, or English matching the user's language." }]
+            parts: [{ text: "You are SYED, an intelligent, calm, futuristic personal AI assistant. Address the user as Boss naturally, keep answers crisp and practical in Hindi, Hinglish, or English matching the user's language." }]
           },
           contents: conversationHistory
         })

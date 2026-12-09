@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <application
-        android:label="SYED AI"
+        android:label="SYED"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
