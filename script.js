@@ -11,7 +11,13 @@ const newChatBtn = document.getElementById("newChatBtn");
 const clearAllBtn = document.getElementById("clearAll");
 const chatTitle = document.getElementById("chatTitle");
 
-// Key aapke phone ke localStorage mein safe rahegi (GitHub par nahi jayegi)
+const keyModal = document.getElementById("keyModal");
+const apiKeyInput = document.getElementById("apiKeyInput");
+const saveKeyBtn = document.getElementById("saveKeyBtn");
+const closeKeyModal = document.getElementById("closeKeyModal");
+const liveBadge = document.getElementById("liveBadge");
+const openKeyBtn = document.getElementById("openKeyBtn");
+
 let GEMINI_API_KEY = localStorage.getItem("syed_api_key") || "";
 
 const MODELS = [
@@ -28,14 +34,24 @@ if (!currentId || !sessions.find(s => s.id === currentId)) {
   createNewSession();
 }
 
-function askForApiKey() {
-  const key = prompt("Boss, apni Gemini API Key (AIza...) yahan paste karein (yeh sirf aapke phone mein safe rahegi):", GEMINI_API_KEY);
-  if (key && key.trim()) {
-    GEMINI_API_KEY = key.trim();
-    localStorage.setItem("syed_api_key", GEMINI_API_KEY);
-    alert("API Key save ho gayi hai!");
-  }
+function openKeyPopup() {
+  apiKeyInput.value = GEMINI_API_KEY;
+  keyModal.style.display = "flex";
 }
+
+saveKeyBtn.onclick = () => {
+  const val = apiKeyInput.value.trim();
+  if (val) {
+    GEMINI_API_KEY = val;
+    localStorage.setItem("syed_api_key", GEMINI_API_KEY);
+    keyModal.style.display = "none";
+    liveBadge.textContent = "Live ✓";
+  }
+};
+
+closeKeyModal.onclick = () => { keyModal.style.display = "none"; };
+liveBadge.onclick = openKeyPopup;
+openKeyBtn.onclick = () => { toggleSidebar(false); openKeyPopup(); };
 
 function createNewSession() {
   const newSession = { id: "task_" + Date.now(), title: "New Task", msgs: [] };
@@ -84,6 +100,7 @@ function renderChat() {
     messages.appendChild(div);
   });
   messages.scrollTop = messages.scrollHeight;
+  if (GEMINI_API_KEY) liveBadge.textContent = "Live ✓";
 }
 
 async function askWithFallback(conversationHistory) {
@@ -115,8 +132,8 @@ async function askWithFallback(conversationHistory) {
 
 async function sendMessage() {
   if (!GEMINI_API_KEY) {
-    askForApiKey();
-    if (!GEMINI_API_KEY) return;
+    openKeyPopup();
+    return;
   }
 
   const text = input.value.trim();
@@ -163,16 +180,11 @@ menuBtn.onclick = () => toggleSidebar(true);
 closeSidebar.onclick = () => toggleSidebar(false);
 overlay.onclick = () => toggleSidebar(false);
 
-// Top bar ke "Live" badge par tap karke kabhi bhi API key badal sakte hain
-document.querySelector(".badge").onclick = askForApiKey;
-
 newChatBtn.onclick = () => { createNewSession(); toggleSidebar(false); };
 clearAllBtn.onclick = () => {
-  if (confirm("Delete all tasks & project history?")) {
-    sessions = [];
-    createNewSession();
-    toggleSidebar(false);
-  }
+  sessions = [];
+  createNewSession();
+  toggleSidebar(false);
 };
 
 micBtn.onclick = () => {
@@ -181,23 +193,6 @@ micBtn.onclick = () => {
     input.placeholder = "Listening...";
     window.Android.startVoice();
     return;
-  }
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (SpeechRecognition) {
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-IN";
-    recognition.start();
-    micBtn.classList.add("listening");
-    input.placeholder = "Listening...";
-    recognition.onresult = (e) => {
-      input.value = e.results[0][0].transcript;
-      micBtn.classList.remove("listening");
-      input.placeholder = "Message SYED...";
-    };
-    recognition.onerror = recognition.onend = () => {
-      micBtn.classList.remove("listening");
-      input.placeholder = "Message SYED...";
-    };
   }
 };
 

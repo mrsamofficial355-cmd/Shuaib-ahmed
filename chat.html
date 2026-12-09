@@ -9,6 +9,19 @@
 <body>
   <div id="overlay" class="overlay"></div>
 
+  <!-- Custom Dark API Key Modal (Android WebView friendly) -->
+  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:50; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#161922; border:1px solid #2b303d; border-radius:16px; padding:20px; width:100%; max-width:360px;">
+      <h3 style="margin-bottom:8px; font-size:17px;">🔑 Gemini API Key</h3>
+      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, apni API key (AIza...) paste karein. Yeh sirf aapke phone mein safe rahegi:</p>
+      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#0d0f12; border:1px solid #3b82f6; color:#fff; padding:11px; border-radius:10px; margin-bottom:14px; outline:none;">
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="closeKeyModal" style="background:#262a34; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
+        <button id="saveKeyBtn" style="background:#2563eb; color:#fff; border:none; padding:9px 18px; border-radius:10px; font-weight:600;">Save Key</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Left Slide-Out History Drawer -->
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
@@ -17,6 +30,7 @@
     </div>
 
     <button id="newChatBtn" class="new-chat-btn">+ New Task / Project</button>
+    <button id="openKeyBtn" class="new-chat-btn" style="background:#1c2029; border:1px solid #2b303d; margin-top:-10px;">🔑 Set API Key</button>
 
     <div class="history-section">
       <p class="section-label">PROJECTS & TASKS HISTORY</p>
@@ -35,11 +49,11 @@
         <button id="menuBtn" class="icon-btn" title="History & Projects">⋮</button>
         <h1 id="chatTitle">SYED <span>AI</span></h1>
       </div>
-      <span class="badge">Live</span>
+      <span id="liveBadge" class="badge" style="cursor:pointer;">🔑 Key</span>
     </header>
 
     <div id="messages">
-      <div class="ai-msg">Hello! How can I help you with your tasks or projects today?</div>
+      <div class="ai-msg">Hello Boss! Main SYED AI (powered by Sam) hoon. Bataiye aaj kya kaam karna hai?</div>
     </div>
 
     <div class="input-bar">
