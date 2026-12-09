@@ -20,11 +20,12 @@ const openKeyBtn = document.getElementById("openKeyBtn");
 
 let GEMINI_API_KEY = localStorage.getItem("syed_api_key") || "";
 
-const MODELS = [
+const PREFERRED_MODELS = [
   "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
   "gemini-2.0-flash",
   "gemini-2.0-flash-lite",
-  "gemini-1.5-flash"
+  "gemini-2.5-pro"
 ];
 
 let sessions = JSON.parse(localStorage.getItem("syed_sessions")) || [];
@@ -103,9 +104,30 @@ function renderChat() {
   if (GEMINI_API_KEY) liveBadge.textContent = "Live ✓";
 }
 
+async function getAvailableModels() {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
+    const data = await res.json();
+    if (data.models) {
+      const supported = data.models
+        .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"))
+        .map(m => m.name.replace("models/", ""))
+        .filter(name => name.includes("gemini") && !name.includes("embedding") && !name.includes("imagen"));
+      if (supported.length > 0) {
+        const ordered = PREFERRED_MODELS.filter(p => supported.includes(p));
+        const rest = supported.filter(s => !ordered.includes(s));
+        return [...ordered, ...rest];
+      }
+    }
+  } catch (e) {}
+  return PREFERRED_MODELS;
+}
+
 async function askWithFallback(conversationHistory) {
+  const modelsToTry = await getAvailableModels();
   let lastError = "Server busy";
-  for (const model of MODELS) {
+
+  for (const model of modelsToTry.slice(0, 6)) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
       const res = await fetch(url, {
