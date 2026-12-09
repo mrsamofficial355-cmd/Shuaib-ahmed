@@ -12,6 +12,7 @@
         android:label="SYED"
         android:icon="@drawable/ic_syed_logo"
         android:roundIcon="@drawable/ic_syed_logo"
+        android:theme="@android:style/Theme.NoTitleBar"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
