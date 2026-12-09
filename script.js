@@ -29,11 +29,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let awaitingWakeCommand = false;
 
   const PREFERRED_MODELS = [
-    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
     "gemini-2.0-flash-lite",
-    "gemini-2.5-pro"
+    "gemini-2.5-flash",
+    "gemini-2.0-flash"
   ];
 
   let sessions = JSON.parse(localStorage.getItem("syed_sessions")) || [];
@@ -86,15 +85,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.onWakeSpeech = function(spokenText) {
     const lower = spokenText.toLowerCase().trim();
-    if (lower.includes("syed") || lower.includes("sayed") || lower.includes("said")) {
-      const stripped = lower.replace(/^(hey\s+|hi\s+|ok\s+|hello\s+)?(syed|sayed|said)[,\s]*/i, "").trim();
+    if (/\b(syed|sayed|said|saied)\b/.test(lower)) {
+      const stripped = lower.replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied)[,\s]*/i, "").trim();
       if (stripped.length > 0) {
         input.value = stripped;
         sendMessage();
       } else {
         awaitingWakeCommand = true;
         updateStatus("YES BOSS? LISTENING...", true);
-        speakReply("Ji Boss?");
+        speakReply("Ji Boss, hukm karein?");
       }
     } else if (awaitingWakeCommand) {
       awaitingWakeCommand = false;
@@ -104,17 +103,24 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function handleOfflineCommand(rawText) {
-    const cmd = rawText.toLowerCase().trim();
+    // 0. "Hey Syed" / "Hii Syed" prefix ko clean karein taaki "Hey Syed call abdul" seedha "call abdul" ban jaaye
+    let cmd = rawText.toLowerCase().trim()
+      .replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied)[,\s]*/i, "")
+      .trim();
 
-    // 1. Direct Call: "call asif" or "asif ko call karo"
+    if (!cmd || /^(hi|hii|hello|hey|salam|assalamualaikum)$/.test(cmd)) {
+      return "Ji Boss! Main ready hoon. Call, SMS, Alarm, Apps ya koi command bolein.";
+    }
+
+    // 1. Direct Call: "call abdul" or "abdul ko call karo"
     if (cmd.startsWith("call ") || cmd.includes(" ko call")) {
-      let target = cmd.replace(/^call\s+/, "").replace(/\s+ko\s+call.*$/, "").trim();
+      let target = cmd.replace(/^call\s+(to\s+)?/, "").replace(/\s+ko\s+call.*$/, "").trim();
       if (target && window.Android && window.Android.makeCall) {
         return window.Android.makeCall(target);
       }
     }
 
-    // 2. Direct SMS: "sms asif message hello" or "send sms to asif saying hello"
+    // 2. Direct SMS: "sms abdul message hello"
     if (cmd.startsWith("sms ") || cmd.startsWith("send sms ") || cmd.startsWith("message ")) {
       let clean = cmd.replace(/^(send\s+sms\s+to|sms\s+to|sms|message)\s+/, "");
       let parts = clean.split(/\s+(?:message|saying|ki|that)\s+/);
@@ -128,20 +134,21 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 3. Alarm: "set alarm 7 30 am" or "alarm 6:15"
+    // 3. Alarm: "7:30 p.m." / "7 30 pm" / "7:30 am" / "shaam 7:30"
     if (cmd.includes("alarm")) {
-      const match = cmd.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
+      const normalized = cmd.replace(/p\.m\.?/g, "pm").replace(/a\.m\.?/g, "am");
+      const match = normalized.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
       if (match && window.Android && window.Android.setAlarm) {
         let hour = parseInt(match[1], 10);
         let min = match[2] ? parseInt(match[2], 10) : 0;
         const ampm = match[3];
-        if (ampm === "pm" && hour < 12) hour += 12;
-        if (ampm === "am" && hour === 12) hour = 0;
+        if ((ampm === "pm" || normalized.includes("shaam") || normalized.includes("raat")) && hour < 12) hour += 12;
+        if ((ampm === "am" || normalized.includes("subah")) && hour === 12) hour = 0;
         return window.Android.setAlarm(hour, min, "SYED Alarm");
       }
     }
 
-    // 4. Timer: "set timer 5 minutes" or "timer 30 seconds"
+    // 4. Timer
     if (cmd.includes("timer")) {
       const match = cmd.match(/(\d+)\s*(minute|min|second|sec)/);
       if (match && window.Android && window.Android.setTimer) {
@@ -191,7 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `Aaj ${today} hai Boss.`;
     }
 
-    // 9. System Settings & Any Installed App (Space-insensitive)
+    // 9. System Settings & Installed Apps
     const sysActions = ["wifi", "bluetooth", "hotspot", "location", "battery saver", "settings", "camera", "calculator"];
     for (const act of sysActions) {
       if (cmd.includes(act)) {
@@ -283,30 +290,9 @@ document.addEventListener("DOMContentLoaded", () => {
     liveBadge.textContent = GEMINI_API_KEY ? "Live ✓" : "🔑 Key";
   }
 
-  async function getAvailableModels() {
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
-      const data = await res.json();
-      if (data.models) {
-        const supported = data.models
-          .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"))
-          .map(m => m.name.replace("models/", ""))
-          .filter(name => name.includes("gemini") && !name.includes("embedding") && !name.includes("imagen"));
-        if (supported.length > 0) {
-          const ordered = PREFERRED_MODELS.filter(p => supported.includes(p));
-          const rest = supported.filter(s => !ordered.includes(s));
-          return [...ordered, ...rest];
-        }
-      }
-    } catch (e) {}
-    return PREFERRED_MODELS;
-  }
-
   async function askWithFallback(conversationHistory) {
-    const modelsToTry = await getAvailableModels();
     let lastError = "Server busy";
-
-    for (const model of modelsToTry.slice(0, 6)) {
+    for (const model of PREFERRED_MODELS) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
         const res = await fetch(url, {
@@ -387,7 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
       session.msgs.push({ role: "ai", text: reply });
       speakReply(reply);
     } catch (err) {
-      session.msgs.push({ role: "ai", text: "Boss, error aaya: " + err.message });
+      session.msgs.push({ role: "ai", text: "Boss, AI server abhi busy hai: " + err.message });
     }
 
     updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
