@@ -30,10 +30,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let isSpeaking = false;
 
   const PREFERRED_MODELS = [
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash-lite",
+    "gemini-3.8-flash",
     "gemini-2.5-flash",
-    "gemini-2.0-flash"
+    "gemini-2.5-flash-lite",
+    "gemini-3-flash"
   ];
 
   let sessions = JSON.parse(localStorage.getItem("syed_sessions")) || [];
@@ -52,7 +52,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!voiceEnabled) return;
     const cleanText = text.replace(/[*#_`]/g, "");
     isSpeaking = true;
-    // Jab SYED bol raha ho toh wake-word mic ko temporarily rok dein taaki apni awaaz na sune
     if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
       window.Android.setWakeWordMode(false);
     }
@@ -67,7 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (e) {}
 
-    const waitMs = Math.min(Math.max(cleanText.length * 65, 1500), 6000);
+    const waitMs = Math.min(Math.max(cleanText.length * 60, 1200), 5000);
     setTimeout(() => {
       isSpeaking = false;
       if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
@@ -103,6 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (/\b(syed|sayed|said|saied|shoaib)\b/.test(lower)) {
       const stripped = lower.replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied|shoaib)[,\s]*/i, "").trim();
       if (stripped.length > 0) {
+        awaitingWakeCommand = false;
         input.value = stripped;
         sendMessage();
       } else {
@@ -148,7 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 3. Alarm
+    // 3. Alarm (with or without time)
     if (cmd.includes("alarm")) {
       const normalized = cmd.replace(/p\.m\.?/g, "pm").replace(/a\.m\.?/g, "am");
       const match = normalized.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
@@ -160,6 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if ((ampm === "am" || normalized.includes("subah")) && hour === 12) hour = 0;
         return window.Android.setAlarm(hour, min, "SYED Alarm");
       }
+      return "Boss, kitne baje ka alarm lagana hai? Jaise bolein: 'Set alarm 7:30 PM'.";
     }
 
     // 4. Timer
@@ -170,6 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let secs = match[2].startsWith("min") ? num * 60 : num;
         return window.Android.setTimer(secs, "SYED Timer");
       }
+      return "Boss, kitne minute ka timer lagana hai? Jaise bolein: 'Set timer 5 minutes'.";
     }
 
     // 5. Volume, Brightness & Media
@@ -212,8 +214,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return `Aaj ${today} hai Boss.`;
     }
 
-    // 9. System Settings & Installed Apps
-    const sysActions = ["wifi", "bluetooth", "hotspot", "location", "battery saver", "settings", "camera", "calculator"];
+    // 9. System Settings ("setting" & "settings" dono match honge) & Installed Apps
+    if (cmd.includes("setting")) {
+      return (window.Android && window.Android.openSystemAction) ? window.Android.openSystemAction("settings") : "Opening settings Boss.";
+    }
+    const sysActions = ["wifi", "bluetooth", "hotspot", "location", "battery saver", "camera", "calculator"];
     for (const act of sysActions) {
       if (cmd.includes(act)) {
         const key = act.replace(" ", "_");
@@ -304,9 +309,30 @@ document.addEventListener("DOMContentLoaded", () => {
     liveBadge.textContent = GEMINI_API_KEY ? "Live ✓" : "🔑 Key";
   }
 
+  // Dynamic latest Gemini models list fetch karega taaki kabhi model deprecated error na aaye
+  async function getLatestModels() {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
+      const data = await res.json();
+      if (data.models) {
+        const valid = data.models
+          .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"))
+          .map(m => m.name.replace("models/", ""))
+          .filter(name => name.includes("gemini") && name.includes("flash") && !name.includes("image") && !name.includes("audio"));
+        if (valid.length > 0) {
+          const ordered = PREFERRED_MODELS.filter(p => valid.includes(p));
+          const rest = valid.filter(v => !ordered.includes(v));
+          return [...ordered, ...rest];
+        }
+      }
+    } catch (e) {}
+    return PREFERRED_MODELS;
+  }
+
   async function askWithFallback(conversationHistory) {
+    const models = await getLatestModels();
     let lastError = "Server busy";
-    for (const model of PREFERRED_MODELS) {
+    for (const model of models.slice(0, 5)) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
         const res = await fetch(url, {
@@ -387,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
       session.msgs.push({ role: "ai", text: reply });
       speakReply(reply);
     } catch (err) {
-      session.msgs.push({ role: "ai", text: "Boss, AI server abhi busy hai: " + err.message });
+      session.msgs.push({ role: "ai", text: "Boss, error aaya: " + err.message });
     }
 
     updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
@@ -412,7 +438,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   micBtn.addEventListener("click", () => {
-    // Manual mic dabane par agar Wake-Word chal raha ho toh pehle release karein taaki conflict na ho
     if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
       window.Android.setWakeWordMode(false);
     }
