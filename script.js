@@ -107,7 +107,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (cmd.startsWith("open ") || cmd.endsWith(" kholo") || cmd.endsWith(" open")) {
       const appName = cmd.replace(/^open\s+/, "").replace(/\s+(kholo|open)$/, "").trim();
       if (appName && window.Android && window.Android.openSystemAction) {
-        return window.Android.openSystemAction(appName);
+        let res = window.Android.openSystemAction(appName);
+        if (res.includes("nahi mila") && appName.includes(" ")) {
+          res = window.Android.openSystemAction(appName.replace(/\s+/g, ""));
+        }
+        return res;
       }
     }
 
