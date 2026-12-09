@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let voiceEnabled = localStorage.getItem("syed_voice") !== "off";
   let wakeEnabled = false;
   let awaitingWakeCommand = false;
+  let isSpeaking = false;
 
   const PREFERRED_MODELS = [
     "gemini-2.5-flash-lite",
@@ -50,6 +51,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function speakReply(text) {
     if (!voiceEnabled) return;
     const cleanText = text.replace(/[*#_`]/g, "");
+    isSpeaking = true;
+    // Jab SYED bol raha ho toh wake-word mic ko temporarily rok dein taaki apni awaaz na sune
+    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
+      window.Android.setWakeWordMode(false);
+    }
     try {
       if (window.Android && typeof window.Android.speak === "function") {
         window.Android.speak(cleanText);
@@ -60,6 +66,14 @@ document.addEventListener("DOMContentLoaded", () => {
         window.speechSynthesis.speak(utter);
       }
     } catch (e) {}
+
+    const waitMs = Math.min(Math.max(cleanText.length * 65, 1500), 6000);
+    setTimeout(() => {
+      isSpeaking = false;
+      if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
+        window.Android.setWakeWordMode(true);
+      }
+    }, waitMs);
   }
 
   voiceToggle.addEventListener("click", () => {
@@ -84,16 +98,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   window.onWakeSpeech = function(spokenText) {
+    if (isSpeaking) return;
     const lower = spokenText.toLowerCase().trim();
-    if (/\b(syed|sayed|said|saied)\b/.test(lower)) {
-      const stripped = lower.replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied)[,\s]*/i, "").trim();
+    if (/\b(syed|sayed|said|saied|shoaib)\b/.test(lower)) {
+      const stripped = lower.replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied|shoaib)[,\s]*/i, "").trim();
       if (stripped.length > 0) {
         input.value = stripped;
         sendMessage();
       } else {
         awaitingWakeCommand = true;
         updateStatus("YES BOSS? LISTENING...", true);
-        speakReply("Ji Boss, hukm karein?");
+        speakReply("Ji Boss?");
       }
     } else if (awaitingWakeCommand) {
       awaitingWakeCommand = false;
@@ -103,16 +118,15 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function handleOfflineCommand(rawText) {
-    // 0. "Hey Syed" / "Hii Syed" prefix ko clean karein taaki "Hey Syed call abdul" seedha "call abdul" ban jaaye
     let cmd = rawText.toLowerCase().trim()
-      .replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied)[,\s]*/i, "")
+      .replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied|shoaib)[,\s]*/i, "")
       .trim();
 
     if (!cmd || /^(hi|hii|hello|hey|salam|assalamualaikum)$/.test(cmd)) {
       return "Ji Boss! Main ready hoon. Call, SMS, Alarm, Apps ya koi command bolein.";
     }
 
-    // 1. Direct Call: "call abdul" or "abdul ko call karo"
+    // 1. Direct Call
     if (cmd.startsWith("call ") || cmd.includes(" ko call")) {
       let target = cmd.replace(/^call\s+(to\s+)?/, "").replace(/\s+ko\s+call.*$/, "").trim();
       if (target && window.Android && window.Android.makeCall) {
@@ -120,7 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 2. Direct SMS: "sms abdul message hello"
+    // 2. Direct SMS
     if (cmd.startsWith("sms ") || cmd.startsWith("send sms ") || cmd.startsWith("message ")) {
       let clean = cmd.replace(/^(send\s+sms\s+to|sms\s+to|sms|message)\s+/, "");
       let parts = clean.split(/\s+(?:message|saying|ki|that)\s+/);
@@ -134,7 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 3. Alarm: "7:30 p.m." / "7 30 pm" / "7:30 am" / "shaam 7:30"
+    // 3. Alarm
     if (cmd.includes("alarm")) {
       const normalized = cmd.replace(/p\.m\.?/g, "pm").replace(/a\.m\.?/g, "am");
       const match = normalized.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
@@ -398,11 +412,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   micBtn.addEventListener("click", () => {
+    // Manual mic dabane par agar Wake-Word chal raha ho toh pehle release karein taaki conflict na ho
+    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
+      window.Android.setWakeWordMode(false);
+    }
     if (window.Android && typeof window.Android.startVoice === "function") {
       micBtn.classList.add("listening");
       updateStatus("LISTENING TO BOSS...", true);
       input.placeholder = "Listening...";
-      window.Android.startVoice();
+      setTimeout(() => {
+        window.Android.startVoice();
+      }, 200);
     }
   });
 
@@ -411,12 +431,18 @@ document.addEventListener("DOMContentLoaded", () => {
     micBtn.classList.remove("listening");
     input.placeholder = "Command or ask Boss...";
     sendMessage();
+    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
+      setTimeout(() => window.Android.setWakeWordMode(true), 2000);
+    }
   };
 
   window.onVoiceError = function() {
     micBtn.classList.remove("listening");
-    updateStatus("SYSTEM READY • BOSS", false);
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM READY • BOSS", wakeEnabled);
     input.placeholder = "Command or ask Boss...";
+    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
+      setTimeout(() => window.Android.setWakeWordMode(true), 500);
+    }
   };
 
   sendBtn.addEventListener("click", sendMessage);
