@@ -1,91 +1,156 @@
 const input = document.getElementById("message");
 const messages = document.getElementById("messages");
 const sendBtn = document.getElementById("send");
-const clearBtn = document.getElementById("clear");
+const micBtn = document.getElementById("micBtn");
+const menuBtn = document.getElementById("menuBtn");
+const closeSidebar = document.getElementById("closeSidebar");
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
+const historyList = document.getElementById("historyList");
+const newChatBtn = document.getElementById("newChatBtn");
+const clearAllBtn = document.getElementById("clearAll");
+const chatTitle = document.getElementById("chatTitle");
 
-let history = JSON.parse(localStorage.getItem("syed_history") || "[]");
+let sessions = JSON.parse(localStorage.getItem("syed_sessions")) || [];
+let currentId = localStorage.getItem("syed_current_id") || null;
 
-history = history.map(item =>
-  typeof item === "string" ? {role: "user", text: item} : item
-);
-
-function saveHistory() {
-  localStorage.setItem("syed_history", JSON.stringify(history));
+if (!currentId || !sessions.find(s => s.id === currentId)) {
+  createNewSession();
 }
 
-function showHistory() {
-  messages.innerHTML = "";
+function createNewSession() {
+  const newSession = {
+    id: "task_" + Date.now(),
+    title: "New Task",
+    msgs: []
+  };
+  sessions.unshift(newSession);
+  currentId = newSession.id;
+  saveSessions();
+  renderChat();
+  renderSidebar();
+}
 
-  if (history.length === 0) {
-    const welcome = document.createElement("div");
-    welcome.className = "ai-msg";
-    welcome.textContent = "Hello! How can I help you today?";
-    messages.appendChild(welcome);
-  }
+function saveSessions() {
+  localStorage.setItem("syed_sessions", JSON.stringify(sessions));
+  localStorage.setItem("syed_current_id", currentId);
+}
 
-  history.forEach(item => {
+function getCurrentSession() {
+  return sessions.find(s => s.id === currentId);
+}
+
+function renderSidebar() {
+  historyList.innerHTML = "";
+  sessions.forEach(s => {
+    const item = document.createElement("div");
+    item.className = "history-item" + (s.id === currentId ? " active" : "");
+    item.textContent = "📁 " + s.title;
+    item.onclick = () => {
+      currentId = s.id;
+      saveSessions();
+      renderChat();
+      renderSidebar();
+      toggleSidebar(false);
+    };
+    historyList.appendChild(item);
+  });
+}
+
+function renderChat() {
+  const session = getCurrentSession();
+  chatTitle.innerHTML = session.title === "New Task" ? 'SYED <span>AI</span>' : session.title;
+  messages.innerHTML = '<div class="ai-msg">Hello! How can I help you with your tasks or projects today?</div>';
+
+  session.msgs.forEach(m => {
     const div = document.createElement("div");
-    div.className = item.role === "user" ? "user" : "ai-msg";
-    div.textContent = item.text;
+    div.className = m.role === "user" ? "user" : "ai-msg";
+    div.textContent = m.text;
     messages.appendChild(div);
   });
-
   messages.scrollTop = messages.scrollHeight;
 }
 
-async function sendMessage() {
+function sendMessage() {
   const text = input.value.trim();
-  if (!text || sendBtn.disabled) return;
+  if (!text) return;
 
-  history.push({role: "user", text});
-  saveHistory();
-  showHistory();
-  input.value = "";
-
-  sendBtn.disabled = true;
-
-  const thinking = document.createElement("div");
-  thinking.className = "ai-msg";
-  thinking.textContent = "SAM is thinking...";
-  messages.appendChild(thinking);
-
-  try {
-    const response = await fetch("/ask", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({message: text})
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Request failed");
-    }
-
-    history.push({role: "assistant", text: data.answer});
-    saveHistory();
-    showHistory();
-
-  } catch (error) {
-    thinking.textContent = "Error: " + error.message;
-  } finally {
-    sendBtn.disabled = false;
-    input.focus();
+  const session = getCurrentSession();
+  if (session.msgs.length === 0) {
+    session.title = text.slice(0, 26) + (text.length > 26 ? "..." : "");
   }
+
+  session.msgs.push({ role: "user", text: text });
+  session.msgs.push({ role: "ai", text: "SYED AI: " + text });
+
+  saveSessions();
+  input.value = "";
+  renderChat();
+  renderSidebar();
 }
 
-sendBtn.onclick = sendMessage;
+function toggleSidebar(open) {
+  sidebar.classList.toggle("open", open);
+  overlay.classList.toggle("show", open);
+}
 
-input.addEventListener("keydown", event => {
-  if (event.key === "Enter") sendMessage();
-});
+menuBtn.onclick = () => toggleSidebar(true);
+closeSidebar.onclick = () => toggleSidebar(false);
+overlay.onclick = () => toggleSidebar(false);
 
-clearBtn.onclick = function() {
-  if (confirm("Clear all chat history?")) {
-    history = [];
-    localStorage.removeItem("syed_history");
-    showHistory();
+newChatBtn.onclick = () => {
+  createNewSession();
+  toggleSidebar(false);
+};
+
+clearAllBtn.onclick = () => {
+  if (confirm("Delete all tasks & project history?")) {
+    sessions = [];
+    createNewSession();
+    toggleSidebar(false);
   }
 };
 
-showHistory();
+// Voice Mic (Android Bridge + Web Speech fallback)
+micBtn.onclick = () => {
+  if (window.Android && window.Android.startVoice) {
+    micBtn.classList.add("listening");
+    input.placeholder = "Listening...";
+    window.Android.startVoice();
+    return;
+  }
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognition) {
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.start();
+    micBtn.classList.add("listening");
+    input.placeholder = "Listening...";
+    recognition.onresult = (e) => {
+      input.value = e.results[0][0].transcript;
+      micBtn.classList.remove("listening");
+      input.placeholder = "Message SYED...";
+    };
+    recognition.onerror = recognition.onend = () => {
+      micBtn.classList.remove("listening");
+      input.placeholder = "Message SYED...";
+    };
+  }
+};
+
+function onVoiceResult(text) {
+  input.value = text;
+  micBtn.classList.remove("listening");
+  input.placeholder = "Message SYED...";
+}
+
+function onVoiceError() {
+  micBtn.classList.remove("listening");
+  input.placeholder = "Message SYED...";
+}
+
+sendBtn.onclick = sendMessage;
+input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendMessage(); });
+
+renderSidebar();
+renderChat();

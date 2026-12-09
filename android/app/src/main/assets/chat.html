@@ -7,21 +7,48 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="overlay" class="overlay"></div>
+
+  <!-- Left Slide-Out History Drawer -->
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <h2>SYED <span>AI</span></h2>
+      <button id="closeSidebar" class="icon-btn">✕</button>
+    </div>
+
+    <button id="newChatBtn" class="new-chat-btn">+ New Task / Project</button>
+
+    <div class="history-section">
+      <p class="section-label">PROJECTS & TASKS HISTORY</p>
+      <div id="historyList" class="history-list"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button id="clearAll" class="clear-btn">🗑 Clear All History</button>
+    </div>
+  </aside>
+
+  <!-- Main Chat Screen -->
   <div class="app">
     <header class="top-bar">
-      <h1>SYED <span>AI</span></h1>
-      <button id="clear">Clear Chat</button>
+      <div class="left-header">
+        <button id="menuBtn" class="icon-btn" title="History & Projects">⋮</button>
+        <h1 id="chatTitle">SYED <span>AI</span></h1>
+      </div>
+      <span class="badge">Live</span>
     </header>
 
     <div id="messages">
-      <div class="ai-msg">Hello! How can I help you today?</div>
+      <div class="ai-msg">Hello! How can I help you with your tasks or projects today?</div>
     </div>
 
     <div class="input-bar">
       <input id="message" type="text" placeholder="Message SYED..." autocomplete="off">
-      <button id="send">Send</button>
+      <button id="micBtn" title="Voice Input">🎤</button>
+      <button id="send" title="Send">➤</button>
     </div>
   </div>
+
   <script src="script.js"></script>
 </body>
 </html>
