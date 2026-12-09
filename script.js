@@ -19,11 +19,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const liveBadge = document.getElementById("liveBadge");
   const openKeyBtn = document.getElementById("openKeyBtn");
   const voiceToggle = document.getElementById("voiceToggle");
+  const wakeToggle = document.getElementById("wakeToggle");
   const arcCore = document.getElementById("arcCore");
   const statusText = document.getElementById("statusText");
 
   let GEMINI_API_KEY = localStorage.getItem("syed_api_key") || "";
   let voiceEnabled = localStorage.getItem("syed_voice") !== "off";
+  let wakeEnabled = false;
+  let awaitingWakeCommand = false;
 
   const PREFERRED_MODELS = [
     "gemini-2.5-flash",
@@ -70,9 +73,97 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   voiceToggle.textContent = voiceEnabled ? "🔊 ON" : "🔇 OFF";
 
+  wakeToggle.addEventListener("click", () => {
+    wakeEnabled = !wakeEnabled;
+    wakeToggle.style.background = wakeEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
+    wakeToggle.style.color = wakeEnabled ? "#000" : "#00e5ff";
+    wakeToggle.textContent = wakeEnabled ? "👂 ON" : "👂 Wake";
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
+    if (window.Android && typeof window.Android.setWakeWordMode === "function") {
+      window.Android.setWakeWordMode(wakeEnabled);
+    }
+  });
+
+  window.onWakeSpeech = function(spokenText) {
+    const lower = spokenText.toLowerCase().trim();
+    if (lower.includes("syed") || lower.includes("sayed") || lower.includes("said")) {
+      const stripped = lower.replace(/^(hey\s+|hi\s+|ok\s+|hello\s+)?(syed|sayed|said)[,\s]*/i, "").trim();
+      if (stripped.length > 0) {
+        input.value = stripped;
+        sendMessage();
+      } else {
+        awaitingWakeCommand = true;
+        updateStatus("YES BOSS? LISTENING...", true);
+        speakReply("Ji Boss?");
+      }
+    } else if (awaitingWakeCommand) {
+      awaitingWakeCommand = false;
+      input.value = spokenText;
+      sendMessage();
+    }
+  };
+
   function handleOfflineCommand(rawText) {
     const cmd = rawText.toLowerCase().trim();
 
+    // 1. Direct Call: "call asif" or "asif ko call karo"
+    if (cmd.startsWith("call ") || cmd.includes(" ko call")) {
+      let target = cmd.replace(/^call\s+/, "").replace(/\s+ko\s+call.*$/, "").trim();
+      if (target && window.Android && window.Android.makeCall) {
+        return window.Android.makeCall(target);
+      }
+    }
+
+    // 2. Direct SMS: "sms asif message hello" or "send sms to asif saying hello"
+    if (cmd.startsWith("sms ") || cmd.startsWith("send sms ") || cmd.startsWith("message ")) {
+      let clean = cmd.replace(/^(send\s+sms\s+to|sms\s+to|sms|message)\s+/, "");
+      let parts = clean.split(/\s+(?:message|saying|ki|that)\s+/);
+      if (parts.length >= 2 && window.Android && window.Android.sendSms) {
+        return window.Android.sendSms(parts[0].trim(), parts.slice(1).join(" ").trim());
+      } else {
+        const words = clean.split(" ");
+        if (words.length >= 2 && window.Android && window.Android.sendSms) {
+          return window.Android.sendSms(words[0], words.slice(1).join(" "));
+        }
+      }
+    }
+
+    // 3. Alarm: "set alarm 7 30 am" or "alarm 6:15"
+    if (cmd.includes("alarm")) {
+      const match = cmd.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
+      if (match && window.Android && window.Android.setAlarm) {
+        let hour = parseInt(match[1], 10);
+        let min = match[2] ? parseInt(match[2], 10) : 0;
+        const ampm = match[3];
+        if (ampm === "pm" && hour < 12) hour += 12;
+        if (ampm === "am" && hour === 12) hour = 0;
+        return window.Android.setAlarm(hour, min, "SYED Alarm");
+      }
+    }
+
+    // 4. Timer: "set timer 5 minutes" or "timer 30 seconds"
+    if (cmd.includes("timer")) {
+      const match = cmd.match(/(\d+)\s*(minute|min|second|sec)/);
+      if (match && window.Android && window.Android.setTimer) {
+        let num = parseInt(match[1], 10);
+        let secs = match[2].startsWith("min") ? num * 60 : num;
+        return window.Android.setTimer(secs, "SYED Timer");
+      }
+    }
+
+    // 5. Volume, Brightness & Media
+    if (window.Android && window.Android.controlDevice) {
+      if (cmd.includes("volume full") || cmd.includes("max volume")) return window.Android.controlDevice("volume_max", "");
+      if (cmd.includes("volume up") || cmd.includes("volume badha")) return window.Android.controlDevice("volume_up", "");
+      if (cmd.includes("volume down") || cmd.includes("volume kam")) return window.Android.controlDevice("volume_down", "");
+      if (cmd.includes("mute")) return window.Android.controlDevice("mute", "");
+      if (cmd.includes("brightness full") || cmd.includes("brightness max")) return window.Android.controlDevice("brightness_max", "");
+      if (cmd.includes("brightness low") || cmd.includes("brightness kam")) return window.Android.controlDevice("brightness_low", "");
+      if (cmd.includes("play music") || cmd.includes("pause music") || cmd.includes("pause song") || cmd.includes("play song")) return window.Android.controlDevice("media_play_pause", "");
+      if (cmd.includes("next song") || cmd.includes("next track")) return window.Android.controlDevice("media_next", "");
+    }
+
+    // 6. Flashlight
     if (cmd.includes("torch") || cmd.includes("flashlight") || cmd.includes("light")) {
       if (cmd.includes("on") || cmd.includes("chalu") || cmd.includes("jala")) {
         return (window.Android && window.Android.setTorch) ? window.Android.setTorch(true) : "Flashlight on kar di hai Boss.";
@@ -82,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // 7. Battery
     if (cmd.includes("battery") || cmd.includes("charge")) {
       if (window.Android && window.Android.getBattery) {
         const pct = window.Android.getBattery();
@@ -89,6 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // 8. Time & Date
     if (cmd.includes("time") || cmd.includes("samay") || cmd.includes("baje")) {
       const now = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
       return `Boss, abhi ${now} ho rahe hain.`;
@@ -98,12 +191,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return `Aaj ${today} hai Boss.`;
     }
 
-    const actions = ["wifi", "bluetooth", "settings", "camera", "calculator"];
-    for (const act of actions) {
+    // 9. System Settings & Any Installed App (Space-insensitive)
+    const sysActions = ["wifi", "bluetooth", "hotspot", "location", "battery saver", "settings", "camera", "calculator"];
+    for (const act of sysActions) {
       if (cmd.includes(act)) {
-        return (window.Android && window.Android.openSystemAction) ? window.Android.openSystemAction(act) : `Opening ${act} Boss.`;
+        const key = act.replace(" ", "_");
+        return (window.Android && window.Android.openSystemAction) ? window.Android.openSystemAction(key) : `Opening ${act} Boss.`;
       }
     }
+
     if (cmd.startsWith("open ") || cmd.endsWith(" kholo") || cmd.endsWith(" open")) {
       const appName = cmd.replace(/^open\s+/, "").replace(/\s+(kholo|open)$/, "").trim();
       if (appName && window.Android && window.Android.openSystemAction) {
@@ -175,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderChat() {
     const session = getCurrentSession();
     chatTitle.textContent = session.title === "SYED" ? "SYED" : session.title;
-    messages.innerHTML = '<div class="ai-msg">Systems online Boss! Main offline aur online dono modes mein taiyaar hoon. Aap mujhse phone control (Flashlight, WiFi, Apps, Battery) ya koi bhi sawaal pooch sakte hain.</div>';
+    messages.innerHTML = '<div class="ai-msg">Systems online Boss! Call, SMS, Alarm, Timer, Volume, Brightness, Apps aur "Hey Syed" Wake-Word sab ready hain.</div>';
 
     session.msgs.forEach(m => {
       const div = document.createElement("div");
@@ -251,17 +347,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const offlineReply = handleOfflineCommand(text);
     if (offlineReply) {
-      updateStatus("OFFLINE COMMAND EXECUTED", true);
+      updateStatus("COMMAND EXECUTED", true);
       session.msgs.push({ role: "ai", text: offlineReply });
       saveSessions();
       renderChat();
       speakReply(offlineReply);
-      setTimeout(() => updateStatus("SYSTEM READY • BOSS", false), 2000);
+      setTimeout(() => updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM READY • BOSS", wakeEnabled), 2000);
       return;
     }
 
     if (!navigator.onLine) {
-      const msg = "Boss, abhi internet band hai. Offline mein aap Flashlight, Battery, Time, WiFi, Bluetooth, Camera, WhatsApp, ya YouTube control kar sakte hain.";
+      const msg = "Boss, internet band hai. Offline mein Call, SMS, Alarm, Timer, Volume, Flashlight, Battery, aur Apps sab chalenge.";
       session.msgs.push({ role: "ai", text: msg });
       saveSessions();
       renderChat();
@@ -294,7 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
       session.msgs.push({ role: "ai", text: "Boss, error aaya: " + err.message });
     }
 
-    updateStatus("SYSTEM ONLINE • READY BOSS", false);
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
     saveSessions();
     renderChat();
   }

@@ -7,16 +7,28 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.hardware.camera2.CameraManager;
+import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.AlarmClock;
+import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.telephony.SmsManager;
+import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -29,6 +41,10 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private WebView webView;
     private TextToSpeech tts;
+    private SpeechRecognizer speechRecognizer;
+    private boolean wakeWordMode = false;
+    private boolean isListening = false;
+    private Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final int VOICE_REQ = 101;
 
     @Override
@@ -37,9 +53,13 @@ public class MainActivity extends Activity {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1);
-                }
+                requestPermissions(new String[]{
+                    Manifest.permission.RECORD_AUDIO,
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.CALL_PHONE,
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.SEND_SMS
+                }, 1);
             }
         } catch (Exception ignored) {}
 
@@ -52,13 +72,14 @@ public class MainActivity extends Activity {
             });
         } catch (Exception ignored) {}
 
+        setupSpeechRecognizer();
+
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-
         webView.setWebChromeClient(new WebChromeClient());
 
         webView.addJavascriptInterface(new Object() {
@@ -68,11 +89,22 @@ public class MainActivity extends Activity {
                     Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-                    intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
                     try {
                         startActivityForResult(intent, VOICE_REQ);
                     } catch (Exception e) {
                         webView.evaluateJavascript("onVoiceError()", null);
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            public void setWakeWordMode(boolean enabled) {
+                runOnUiThread(() -> {
+                    wakeWordMode = enabled;
+                    if (enabled) {
+                        startBackgroundListening();
+                    } else {
+                        stopBackgroundListening();
                     }
                 });
             }
@@ -119,6 +151,125 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
+            public String makeCall(String target) {
+                try {
+                    String number = findNumberFromContacts(target);
+                    if (number == null) {
+                        return "Boss, '" + target + "' ka number contacts mein nahi mila.";
+                    }
+                    Intent callIntent = new Intent(Intent.ACTION_CALL);
+                    callIntent.setData(Uri.parse("tel:" + number));
+                    callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(callIntent);
+                    return "Calling " + target + " Boss.";
+                } catch (Exception e) {
+                    return "Call permission allow karein Boss.";
+                }
+            }
+
+            @JavascriptInterface
+            public String sendSms(String target, String message) {
+                try {
+                    String number = findNumberFromContacts(target);
+                    if (number == null) {
+                        return "Boss, '" + target + "' ka number nahi mila.";
+                    }
+                    SmsManager smsManager = SmsManager.getDefault();
+                    smsManager.sendTextMessage(number, null, message, null, null);
+                    return "SMS bhej diya hai " + target + " ko Boss.";
+                } catch (Exception e) {
+                    try {
+                        String number = findNumberFromContacts(target);
+                        Intent smsIntent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + number));
+                        smsIntent.putExtra("sms_body", message);
+                        smsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(smsIntent);
+                        return "SMS app khol diya hai Boss.";
+                    } catch (Exception ex) {
+                        return "SMS send nahi ho paya Boss.";
+                    }
+                }
+            }
+
+            @JavascriptInterface
+            public String setAlarm(int hour, int minute, String label) {
+                try {
+                    Intent intent = new Intent(AlarmClock.ACTION_SET_ALARM);
+                    intent.putExtra(AlarmClock.EXTRA_HOUR, hour);
+                    intent.putExtra(AlarmClock.EXTRA_MINUTES, minute);
+                    intent.putExtra(AlarmClock.EXTRA_MESSAGE, label);
+                    intent.putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    return String.format(Locale.US, "Alarm set kar diya hai %02d:%02d ke liye Boss.", hour, minute);
+                } catch (Exception e) {
+                    return "Alarm set nahi ho paya Boss.";
+                }
+            }
+
+            @JavascriptInterface
+            public String setTimer(int seconds, String label) {
+                try {
+                    Intent intent = new Intent(AlarmClock.ACTION_SET_TIMER);
+                    intent.putExtra(AlarmClock.EXTRA_LENGTH, seconds);
+                    intent.putExtra(AlarmClock.EXTRA_MESSAGE, label);
+                    intent.putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    return "Timer set kar diya hai Boss.";
+                } catch (Exception e) {
+                    return "Timer set nahi ho paya Boss.";
+                }
+            }
+
+            @JavascriptInterface
+            public String controlDevice(String type, String value) {
+                try {
+                    AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                    switch (type) {
+                        case "volume_up":
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI);
+                            return "Volume badha diya hai Boss.";
+                        case "volume_down":
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                            return "Volume kam kar diya hai Boss.";
+                        case "volume_max":
+                            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, max, AudioManager.FLAG_SHOW_UI);
+                            return "Volume full kar diya hai Boss.";
+                        case "mute":
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI);
+                            return "Phone mute kar diya hai Boss.";
+                        case "brightness_max":
+                            runOnUiThread(() -> {
+                                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                                lp.screenBrightness = 1.0f;
+                                getWindow().setAttributes(lp);
+                            });
+                            return "Screen brightness full kar di hai Boss.";
+                        case "brightness_low":
+                            runOnUiThread(() -> {
+                                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                                lp.screenBrightness = 0.15f;
+                                getWindow().setAttributes(lp);
+                            });
+                            return "Screen brightness low kar di hai Boss.";
+                        case "media_play_pause":
+                            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                            return "Media toggle kar diya hai Boss.";
+                        case "media_next":
+                            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT));
+                            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT));
+                            return "Next track laga diya hai Boss.";
+                    }
+                    return "Done Boss.";
+                } catch (Exception e) {
+                    return "Device control error Boss.";
+                }
+            }
+
+            @JavascriptInterface
             public String openSystemAction(String action) {
                 try {
                     Intent intent = null;
@@ -128,6 +279,15 @@ public class MainActivity extends Activity {
                             break;
                         case "bluetooth":
                             intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                            break;
+                        case "hotspot":
+                            intent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                            break;
+                        case "location":
+                            intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                            break;
+                        case "battery_saver":
+                            intent = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
                             break;
                         case "settings":
                             intent = new Intent(Settings.ACTION_SETTINGS);
@@ -139,7 +299,6 @@ public class MainActivity extends Activity {
                             intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR);
                             break;
                         default:
-                            // Phone mein installed kisi bhi app ko naam se dhoondh kar kholega
                             PackageManager pm = getPackageManager();
                             List<ApplicationInfo> apps = pm.getInstalledApplications(0);
                             for (ApplicationInfo app : apps) {
@@ -179,6 +338,88 @@ public class MainActivity extends Activity {
         setContentView(webView);
     }
 
+    private String findNumberFromContacts(String query) {
+        String cleanDigits = query.replaceAll("[^0-9+]", "");
+        if (cleanDigits.length() >= 7) {
+            return cleanDigits;
+        }
+        try {
+            Cursor cursor = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                new String[]{"%" + query.trim() + "%"},
+                null
+            );
+            if (cursor != null) {
+                if (cursor.moveToFirst()) {
+                    String num = cursor.getString(1);
+                    cursor.close();
+                    return num;
+                }
+                cursor.close();
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private void setupSpeechRecognizer() {
+        try {
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) { isListening = true; }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() { isListening = false; }
+
+                @Override
+                public void onError(int error) {
+                    isListening = false;
+                    if (wakeWordMode) {
+                        mainHandler.postDelayed(() -> startBackgroundListening(), 800);
+                    }
+                }
+
+                @Override
+                public void onResults(Bundle results) {
+                    isListening = false;
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        String spoken = matches.get(0).replace("'", "\\'");
+                        webView.evaluateJavascript("onWakeSpeech('" + spoken + "')", null);
+                    }
+                    if (wakeWordMode) {
+                        mainHandler.postDelayed(() -> startBackgroundListening(), 900);
+                    }
+                }
+
+                @Override public void onPartialResults(Bundle partialResults) {}
+                @Override public void onEvent(int eventType, Bundle params) {}
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void startBackgroundListening() {
+        if (speechRecognizer == null || isListening) return;
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+            speechRecognizer.startListening(intent);
+        } catch (Exception ignored) {}
+    }
+
+    private void stopBackgroundListening() {
+        try {
+            if (speechRecognizer != null) {
+                speechRecognizer.cancel();
+                isListening = false;
+            }
+        } catch (Exception ignored) {}
+    }
+
     private boolean isOnline() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -205,6 +446,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        wakeWordMode = false;
+        stopBackgroundListening();
+        if (speechRecognizer != null) speechRecognizer.destroy();
         if (tts != null) {
             tts.stop();
             tts.shutdown();

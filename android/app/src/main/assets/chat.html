@@ -4,12 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SYED</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div id="overlay" class="overlay"></div>
 
-  <!-- Dark API Key Modal -->
   <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:999; align-items:center; justify-content:center; padding:20px;">
     <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:350px;">
       <h3 style="margin-bottom:8px; font-size:17px; color:#00e5ff;">🔑 Gemini API Key</h3>
@@ -22,7 +21,6 @@
     </div>
   </div>
 
-  <!-- Left Slide-Out Drawer -->
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
       <h2>SYED</h2>
@@ -33,13 +31,15 @@
     <button type="button" id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🔑 Set Online AI Key</button>
 
     <div class="history-section">
-      <p class="section-label">OFFLINE COMMANDS</p>
+      <p class="section-label">PIN-TO-PIN COMMANDS</p>
       <div style="font-size:12px; color:#8fa3b8; background:#0b1117; padding:10px; border-radius:10px; border:1px solid #1b2836; margin-bottom:14px; line-height:1.6;">
-        • "Flashlight on / off"<br>
-        • "Battery kitni hai"<br>
-        • "Open WhatsApp / YouTube / Camera"<br>
-        • "Open WiFi / Bluetooth / Settings"<br>
-        • "Time / Date kya hai"
+        • <b>Wake:</b> "Hey Syed flashlight on"<br>
+        • <b>Call:</b> "Call Asif" / "Call 98765..."<br>
+        • <b>SMS:</b> "SMS Asif message Bhai aa raha hu"<br>
+        • <b>Alarm:</b> "Set alarm 7 30 AM"<br>
+        • <b>Timer:</b> "Set timer 10 minutes"<br>
+        • <b>Device:</b> "Volume full / Mute / Brightness low / Play music"<br>
+        • <b>System:</b> "Flashlight on / WiFi / Hotspot / Location"
       </div>
       <p class="section-label">MISSIONS HISTORY</p>
       <div id="historyList" class="history-list"></div>
@@ -50,20 +50,19 @@
     </div>
   </aside>
 
-  <!-- Main Screen -->
   <div class="app">
     <header class="top-bar">
       <div class="left-header">
         <button type="button" id="menuBtn" class="icon-btn">⋮</button>
         <h1 id="chatTitle">SYED</h1>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button type="button" id="wakeToggle" class="badge">👂 Wake</button>
         <button type="button" id="voiceToggle" class="badge">🔊 ON</button>
         <button type="button" id="liveBadge" class="badge">🔑 Key</button>
       </div>
     </header>
 
-    <!-- Arc Reactor Core -->
     <div class="jarvis-hud">
       <div id="arcCore" class="arc-reactor">
         <div class="arc-inner"></div>
@@ -72,7 +71,7 @@
     </div>
 
     <div id="messages">
-      <div class="ai-msg">Systems online Boss! Main offline aur online dono modes mein taiyaar hoon. Aap mujhse phone control (Flashlight, WiFi, Apps, Battery) ya koi bhi sawaal pooch sakte hain.</div>
+      <div class="ai-msg">Systems online Boss! Call, SMS, Alarm, Timer, Volume, Brightness, Apps aur "Hey Syed" Wake-Word sab ready hain.</div>
     </div>
 
     <div class="input-bar">
@@ -82,6 +81,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
