@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYED Chat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<h1>SYED</h1>
+<div id="messages">Hello! How can I help you?</div>
+<input id="message" placeholder="Message SYED...">
+<button id="send">Send</button>
+</div>
+<script>
+document.getElementById("send").onclick = function() {
+ const input = document.getElementById("message");
+ if(input.value.trim() !== "") {
+  document.getElementById("messages").innerHTML +=
+  "<p>You: " + input.value + "</p>";
+  input.value = "";
+ }
+};
+</script>
+</body>
+</html>
+<button id="clear">Clear Chat</button>
+<script>
+document.getElementById("clear").onclick = function() {
+  if (confirm("Clear all chat history?")) {
+    localStorage.removeItem("syed_history");
+    location.reload();
+  }
+};
+</script>
