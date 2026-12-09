@@ -2,22 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SYED</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <div id="overlay" class="overlay"></div>
 
   <!-- Dark API Key Modal -->
-  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:50; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:360px; box-shadow:0 0 20px rgba(0,229,255,0.2);">
+  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:999; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:350px;">
       <h3 style="margin-bottom:8px; font-size:17px; color:#00e5ff;">🔑 Gemini API Key</h3>
-      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, online AI ke liye apni API key (AIza...) daalein (offline phone controls bina key ke bhi chalenge):</p>
+      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, online AI ke liye apni API key (AIza...) paste karein:</p>
       <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#070a0e; border:1px solid #00e5ff; color:#fff; padding:11px; border-radius:10px; margin-bottom:14px; outline:none;">
       <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button id="closeKeyModal" style="background:#1c2530; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
-        <button id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Save Key</button>
+        <button type="button" id="closeKeyModal" style="background:#1c2530; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
+        <button type="button" id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Save Key</button>
       </div>
     </div>
   </div>
@@ -26,14 +26,14 @@
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
       <h2>SYED</h2>
-      <button id="closeSidebar" class="icon-btn">✕</button>
+      <button type="button" id="closeSidebar" class="icon-btn">✕</button>
     </div>
 
-    <button id="newChatBtn" class="new-chat-btn">+ New Mission / Task</button>
-    <button id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🔑 Set Online AI Key</button>
+    <button type="button" id="newChatBtn" class="new-chat-btn">+ New Mission / Task</button>
+    <button type="button" id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🔑 Set Online AI Key</button>
 
     <div class="history-section">
-      <p class="section-label">OFFLINE COMMANDS GUIDE</p>
+      <p class="section-label">OFFLINE COMMANDS</p>
       <div style="font-size:12px; color:#8fa3b8; background:#0b1117; padding:10px; border-radius:10px; border:1px solid #1b2836; margin-bottom:14px; line-height:1.6;">
         • "Flashlight on / off"<br>
         • "Battery kitni hai"<br>
@@ -46,24 +46,24 @@
     </div>
 
     <div class="sidebar-footer">
-      <button id="clearAll" class="clear-btn">🗑 Clear All Logs</button>
+      <button type="button" id="clearAll" class="clear-btn">🗑 Clear All Logs</button>
     </div>
   </aside>
 
-  <!-- Main JARVIS Screen -->
+  <!-- Main Screen -->
   <div class="app">
     <header class="top-bar">
       <div class="left-header">
-        <button id="menuBtn" class="icon-btn" title="History & Commands">⋮</button>
+        <button type="button" id="menuBtn" class="icon-btn">⋮</button>
         <h1 id="chatTitle">SYED</h1>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button id="voiceToggle" class="badge" title="Voice Reply On/Off">🔊 Voice ON</button>
-        <span id="liveBadge" class="badge">Offline Ready</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" id="voiceToggle" class="badge">🔊 ON</button>
+        <button type="button" id="liveBadge" class="badge">🔑 Key</button>
       </div>
     </header>
 
-    <!-- JARVIS Arc Reactor Core -->
+    <!-- Arc Reactor Core -->
     <div class="jarvis-hud">
       <div id="arcCore" class="arc-reactor">
         <div class="arc-inner"></div>
@@ -77,11 +77,11 @@
 
     <div class="input-bar">
       <input id="message" type="text" placeholder="Command or ask Boss..." autocomplete="off">
-      <button id="micBtn" title="Speak to Jarvis">🎤</button>
-      <button id="send" title="Execute">➤</button>
+      <button type="button" id="micBtn">🎤</button>
+      <button type="button" id="send">➤</button>
     </div>
   </div>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>
