@@ -10,6 +10,8 @@
 
     <application
         android:label="SYED"
+        android:icon="@drawable/ic_syed_logo"
+        android:roundIcon="@drawable/ic_syed_logo"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
