@@ -3,63 +3,82 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYED AI</title>
+  <title>SYED JARVIS</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="overlay" class="overlay"></div>
 
-  <!-- Custom Dark API Key Modal (Android WebView friendly) -->
-  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:50; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#161922; border:1px solid #2b303d; border-radius:16px; padding:20px; width:100%; max-width:360px;">
-      <h3 style="margin-bottom:8px; font-size:17px;">🔑 Gemini API Key</h3>
-      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, apni API key (AIza...) paste karein. Yeh sirf aapke phone mein safe rahegi:</p>
-      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#0d0f12; border:1px solid #3b82f6; color:#fff; padding:11px; border-radius:10px; margin-bottom:14px; outline:none;">
+  <!-- Dark API Key Modal -->
+  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:50; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:360px; box-shadow:0 0 20px rgba(0,229,255,0.2);">
+      <h3 style="margin-bottom:8px; font-size:17px; color:#00e5ff;">🔑 Gemini API Key</h3>
+      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, online AI ke liye apni API key (AIza...) daalein (offline phone controls bina key ke bhi chalenge):</p>
+      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#070a0e; border:1px solid #00e5ff; color:#fff; padding:11px; border-radius:10px; margin-bottom:14px; outline:none;">
       <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button id="closeKeyModal" style="background:#262a34; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
-        <button id="saveKeyBtn" style="background:#2563eb; color:#fff; border:none; padding:9px 18px; border-radius:10px; font-weight:600;">Save Key</button>
+        <button id="closeKeyModal" style="background:#1c2530; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
+        <button id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Save Key</button>
       </div>
     </div>
   </div>
 
-  <!-- Left Slide-Out History Drawer -->
+  <!-- Left Slide-Out Drawer -->
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <h2>SYED <span>AI</span></h2>
+      <h2>J.A.R.V.I.S. <span>SYED</span></h2>
       <button id="closeSidebar" class="icon-btn">✕</button>
     </div>
 
-    <button id="newChatBtn" class="new-chat-btn">+ New Task / Project</button>
-    <button id="openKeyBtn" class="new-chat-btn" style="background:#1c2029; border:1px solid #2b303d; margin-top:-10px;">🔑 Set API Key</button>
+    <button id="newChatBtn" class="new-chat-btn">+ New Mission / Task</button>
+    <button id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🔑 Set Online AI Key</button>
 
     <div class="history-section">
-      <p class="section-label">PROJECTS & TASKS HISTORY</p>
+      <p class="section-label">OFFLINE COMMANDS GUIDE</p>
+      <div style="font-size:12px; color:#8fa3b8; background:#0b1117; padding:10px; border-radius:10px; border:1px solid #1b2836; margin-bottom:14px; line-height:1.6;">
+        • "Flashlight on / off"<br>
+        • "Battery kitni hai"<br>
+        • "Open WhatsApp / YouTube / Camera"<br>
+        • "Open WiFi / Bluetooth / Settings"<br>
+        • "Time / Date kya hai"
+      </div>
+      <p class="section-label">MISSIONS HISTORY</p>
       <div id="historyList" class="history-list"></div>
     </div>
 
     <div class="sidebar-footer">
-      <button id="clearAll" class="clear-btn">🗑 Clear All History</button>
+      <button id="clearAll" class="clear-btn">🗑 Clear All Logs</button>
     </div>
   </aside>
 
-  <!-- Main Chat Screen -->
+  <!-- Main JARVIS Screen -->
   <div class="app">
     <header class="top-bar">
       <div class="left-header">
-        <button id="menuBtn" class="icon-btn" title="History & Projects">⋮</button>
-        <h1 id="chatTitle">SYED <span>AI</span></h1>
+        <button id="menuBtn" class="icon-btn" title="History & Commands">⋮</button>
+        <h1 id="chatTitle">SYED <span>JARVIS</span></h1>
       </div>
-      <span id="liveBadge" class="badge" style="cursor:pointer;">🔑 Key</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="voiceToggle" class="badge" title="Voice Reply On/Off">🔊 Voice ON</button>
+        <span id="liveBadge" class="badge">Offline Ready</span>
+      </div>
     </header>
 
+    <!-- JARVIS Arc Reactor Core -->
+    <div class="jarvis-hud">
+      <div id="arcCore" class="arc-reactor">
+        <div class="arc-inner"></div>
+      </div>
+      <div id="statusText" class="status-text">SYSTEM ONLINE • READY BOSS</div>
+    </div>
+
     <div id="messages">
-      <div class="ai-msg">Hello Boss! Main SYED AI (powered by Sam) hoon. Bataiye aaj kya kaam karna hai?</div>
+      <div class="ai-msg">Systems online Boss! Main offline aur online dono modes mein taiyaar hoon. Aap mujhse phone control (Flashlight, WiFi, Apps, Battery) ya koi bhi sawaal pooch sakte hain.</div>
     </div>
 
     <div class="input-bar">
-      <input id="message" type="text" placeholder="Message SYED..." autocomplete="off">
-      <button id="micBtn" title="Voice Input">🎤</button>
-      <button id="send" title="Send">➤</button>
+      <input id="message" type="text" placeholder="Command or ask Boss..." autocomplete="off">
+      <button id="micBtn" title="Speak to Jarvis">🎤</button>
+      <button id="send" title="Execute">➤</button>
     </div>
   </div>
 
