@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -32,21 +33,28 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1);
-        }
-
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("en", "IN"));
-                tts.setSpeechRate(1.05f);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1);
+                }
             }
-        });
+        } catch (Exception ignored) {}
+
+        try {
+            tts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS) {
+                    tts.setLanguage(new Locale("en", "IN"));
+                    tts.setSpeechRate(1.05f);
+                }
+            });
+        } catch (Exception ignored) {}
 
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         webView.setWebChromeClient(new WebChromeClient());
@@ -69,14 +77,18 @@ public class MainActivity extends Activity {
 
             @JavascriptInterface
             public void speak(String text) {
-                if (tts != null) {
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "JARVIS_TTS");
-                }
+                try {
+                    if (tts != null) {
+                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SYED_TTS");
+                    }
+                } catch (Exception ignored) {}
             }
 
             @JavascriptInterface
             public void stopSpeaking() {
-                if (tts != null) tts.stop();
+                try {
+                    if (tts != null) tts.stop();
+                } catch (Exception ignored) {}
             }
 
             @JavascriptInterface
@@ -87,17 +99,21 @@ public class MainActivity extends Activity {
                     cm.setTorchMode(cameraId, state);
                     return state ? "Flashlight on kar di hai Boss." : "Flashlight off kar di hai Boss.";
                 } catch (Exception e) {
-                    return "Flashlight control available nahi hai.";
+                    return "Flashlight control available nahi hai Boss.";
                 }
             }
 
             @JavascriptInterface
             public int getBattery() {
-                IntentFilter ifilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-                Intent batteryStatus = registerReceiver(null, ifilter);
-                int level = batteryStatus != null ? batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : -1;
-                int scale = batteryStatus != null ? batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1) : -1;
-                return (level >= 0 && scale > 0) ? (int) ((level / (float) scale) * 100) : -1;
+                try {
+                    IntentFilter ifilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+                    Intent batteryStatus = registerReceiver(null, ifilter);
+                    int level = batteryStatus != null ? batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : -1;
+                    int scale = batteryStatus != null ? batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1) : -1;
+                    return (level >= 0 && scale > 0) ? (int) ((level / (float) scale) * 100) : -1;
+                } catch (Exception e) {
+                    return -1;
+                }
             }
 
             @JavascriptInterface
@@ -159,9 +175,13 @@ public class MainActivity extends Activity {
     }
 
     private boolean isOnline() {
-        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        NetworkInfo netInfo = cm != null ? cm.getActiveNetworkInfo() : null;
-        return netInfo != null && netInfo.isConnected();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo netInfo = cm != null ? cm.getActiveNetworkInfo() : null;
+            return netInfo != null && netInfo.isConnected();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override
