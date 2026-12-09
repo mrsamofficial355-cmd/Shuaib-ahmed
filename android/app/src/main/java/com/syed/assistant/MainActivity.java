@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.hardware.camera2.CameraManager;
 import android.net.ConnectivityManager;
@@ -22,6 +23,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -133,17 +135,20 @@ public class MainActivity extends Activity {
                         case "camera":
                             intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                             break;
-                        case "whatsapp":
-                            intent = getPackageManager().getLaunchIntentForPackage("com.whatsapp");
-                            break;
-                        case "youtube":
-                            intent = getPackageManager().getLaunchIntentForPackage("com.google.android.youtube");
-                            break;
-                        case "chrome":
-                            intent = getPackageManager().getLaunchIntentForPackage("com.android.chrome");
-                            break;
                         case "calculator":
                             intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR);
+                            break;
+                        default:
+                            // Phone mein installed kisi bhi app ko naam se dhoondh kar kholega
+                            PackageManager pm = getPackageManager();
+                            List<ApplicationInfo> apps = pm.getInstalledApplications(0);
+                            for (ApplicationInfo app : apps) {
+                                String label = pm.getApplicationLabel(app).toString().toLowerCase();
+                                if (label.contains(action.toLowerCase())) {
+                                    intent = pm.getLaunchIntentForPackage(app.packageName);
+                                    if (intent != null) break;
+                                }
+                            }
                             break;
                     }
                     if (intent != null) {

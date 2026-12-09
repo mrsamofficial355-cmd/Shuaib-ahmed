@@ -98,10 +98,16 @@ document.addEventListener("DOMContentLoaded", () => {
       return `Aaj ${today} hai Boss.`;
     }
 
-    const actions = ["wifi", "bluetooth", "settings", "camera", "whatsapp", "youtube", "chrome", "calculator"];
+    const actions = ["wifi", "bluetooth", "settings", "camera", "calculator"];
     for (const act of actions) {
       if (cmd.includes(act)) {
         return (window.Android && window.Android.openSystemAction) ? window.Android.openSystemAction(act) : `Opening ${act} Boss.`;
+      }
+    }
+    if (cmd.startsWith("open ") || cmd.endsWith(" kholo") || cmd.endsWith(" open")) {
+      const appName = cmd.replace(/^open\s+/, "").replace(/\s+(kholo|open)$/, "").trim();
+      if (appName && window.Android && window.Android.openSystemAction) {
+        return window.Android.openSystemAction(appName);
       }
     }
 
