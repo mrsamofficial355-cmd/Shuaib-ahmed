@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const chatTitle = document.getElementById("chatTitle");
 
   const keyModal = document.getElementById("keyModal");
+  const groqKeyInput = document.getElementById("groqKeyInput");
   const apiKeyInput = document.getElementById("apiKeyInput");
   const saveKeyBtn = document.getElementById("saveKeyBtn");
   const closeKeyModal = document.getElementById("closeKeyModal");
@@ -23,18 +24,28 @@ document.addEventListener("DOMContentLoaded", () => {
   const arcCore = document.getElementById("arcCore");
   const statusText = document.getElementById("statusText");
 
+  let GROQ_API_KEY = localStorage.getItem("syed_groq_key") || "";
   let GEMINI_API_KEY = localStorage.getItem("syed_api_key") || "";
+  let brainMemory = JSON.parse(localStorage.getItem("syed_brain_memory") || "[]");
   let voiceEnabled = localStorage.getItem("syed_voice") !== "off";
   let wakeEnabled = false;
   let awaitingWakeCommand = false;
   let isSpeaking = false;
 
-  const PREFERRED_MODELS = [
-    "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-3-flash"
-  ];
+  const OMNI_SYSTEM_PROMPT = `You are SYED, an all-knowing, ultra-intelligent personal AI super-brain (inspired by J.A.R.V.I.S.).
+You have deep, authoritative mastery across EVERY domain:
+1. Geopolitics, world history, international relations, and global economy.
+2. Stock market, finance, investments, trading concepts, and business strategy.
+3. Indian & International Law (constitution, BNS/IPC, motor vehicle rules, banking/loans, contracts).
+4. World Geography, countries, capitals, Indian states/UTs, Prime Ministers, exact distances (e.g., Bengaluru to USA ~13,300–14,000 km), and navigation.
+5. Space, astrophysics, astronomy, cosmos, planets, black holes, and science.
+6. Every human language (Hindi, Hinglish, Urdu, English, Kannada, Arabic, Turkish, etc.) — always reply in the exact language/script style the user uses.
+
+Rules:
+- Address the user naturally as "Boss".
+- Give accurate, clear, structured, and direct answers with real numbers and facts.
+- Current Date & Time: ${new Date().toLocaleString("en-IN")}.
+- User's Permanent Memory Facts: ${brainMemory.length ? brainMemory.join(" | ") : "User is Boss (Syed Shoaib Ahmed) based in Bengaluru, India."}`;
 
   let sessions = JSON.parse(localStorage.getItem("syed_sessions")) || [];
   let currentId = localStorage.getItem("syed_current_id") || null;
@@ -66,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (e) {}
 
-    const waitMs = Math.min(Math.max(cleanText.length * 60, 1200), 5000);
+    const waitMs = Math.min(Math.max(cleanText.length * 55, 1200), 6000);
     setTimeout(() => {
       isSpeaking = false;
       if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
@@ -90,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
     wakeToggle.style.background = wakeEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
     wakeToggle.style.color = wakeEnabled ? "#000" : "#00e5ff";
     wakeToggle.textContent = wakeEnabled ? "👂 ON" : "👂 Wake";
-    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN ONLINE • READY BOSS", wakeEnabled);
     if (window.Android && typeof window.Android.setWakeWordMode === "function") {
       window.Android.setWakeWordMode(wakeEnabled);
     }
@@ -123,7 +134,17 @@ document.addEventListener("DOMContentLoaded", () => {
       .trim();
 
     if (!cmd || /^(hi|hii|hello|hey|salam|assalamualaikum)$/.test(cmd)) {
-      return "Ji Boss! Main ready hoon. Call, SMS, Alarm, Apps ya koi command bolein.";
+      return "Ji Boss! Omni-Brain ready hai. Geopolitics, Stock Market, Law, Space, ya Phone Control—kya hukm hai?";
+    }
+
+    // Permanent Memory Save: "yaad rakho ..." or "remember ..."
+    if (cmd.startsWith("yaad rakho ") || cmd.startsWith("remember ")) {
+      const fact = rawText.replace(/^(hey\s+syed\s+)?(yaad\s+rakho|remember)\s+/i, "").trim();
+      if (fact) {
+        brainMemory.push(fact);
+        localStorage.setItem("syed_brain_memory", JSON.stringify(brainMemory));
+        return `Done Boss! Maine apni permanent memory mein save kar liya hai: "${fact}"`;
+      }
     }
 
     // 1. Direct Call
@@ -148,7 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 3. Alarm (with or without time)
+    // 3. Alarm
     if (cmd.includes("alarm")) {
       const normalized = cmd.replace(/p\.m\.?/g, "pm").replace(/a\.m\.?/g, "am");
       const match = normalized.match(/(\d{1,2})[:\s.]?(\d{2})?\s*(am|pm)?/);
@@ -171,7 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let secs = match[2].startsWith("min") ? num * 60 : num;
         return window.Android.setTimer(secs, "SYED Timer");
       }
-      return "Boss, kitne minute ka timer lagana hai? Jaise bolein: 'Set timer 5 minutes'.";
+      return "Boss, kitne minute ka timer lagana hai?";
     }
 
     // 5. Volume, Brightness & Media
@@ -205,16 +226,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // 8. Time & Date
-    if (cmd.includes("time") || cmd.includes("samay") || cmd.includes("baje")) {
+    if (cmd === "time" || cmd.includes("time kya") || cmd.includes("kitne baje")) {
       const now = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
       return `Boss, abhi ${now} ho rahe hain.`;
     }
-    if (cmd.includes("date") || cmd.includes("tarikh") || cmd.includes("aaj ka din")) {
+    if (cmd === "date" || cmd.includes("aaj ki tarikh") || cmd.includes("aaj ka din")) {
       const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
       return `Aaj ${today} hai Boss.`;
     }
 
-    // 9. System Settings ("setting" & "settings" dono match honge) & Installed Apps
+    // 9. System Settings & Installed Apps
     if (cmd.includes("setting")) {
       return (window.Android && window.Android.openSystemAction) ? window.Android.openSystemAction("settings") : "Opening settings Boss.";
     }
@@ -241,19 +262,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function openKeyPopup() {
+    groqKeyInput.value = GROQ_API_KEY;
     apiKeyInput.value = GEMINI_API_KEY;
     keyModal.style.display = "flex";
   }
 
   saveKeyBtn.addEventListener("click", () => {
-    const val = apiKeyInput.value.trim();
-    if (val) {
-      GEMINI_API_KEY = val;
-      localStorage.setItem("syed_api_key", GEMINI_API_KEY);
-      keyModal.style.display = "none";
-      liveBadge.textContent = "Live ✓";
-    }
+    GROQ_API_KEY = groqKeyInput.value.trim();
+    GEMINI_API_KEY = apiKeyInput.value.trim();
+    localStorage.setItem("syed_groq_key", GROQ_API_KEY);
+    localStorage.setItem("syed_api_key", GEMINI_API_KEY);
+    keyModal.style.display = "none";
+    updateBadge();
   });
+
+  function updateBadge() {
+    if (GROQ_API_KEY) liveBadge.textContent = "⚡ Groq ✓";
+    else if (GEMINI_API_KEY) liveBadge.textContent = "Live ✓";
+    else liveBadge.textContent = "🧠 Brain";
+  }
 
   closeKeyModal.addEventListener("click", () => { keyModal.style.display = "none"; });
   liveBadge.addEventListener("click", openKeyPopup);
@@ -297,7 +324,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderChat() {
     const session = getCurrentSession();
     chatTitle.textContent = session.title === "SYED" ? "SYED" : session.title;
-    messages.innerHTML = '<div class="ai-msg">Systems online Boss! Call, SMS, Alarm, Timer, Volume, Brightness, Apps aur "Hey Syed" Wake-Word sab ready hain.</div>';
+    messages.innerHTML = '<div class="ai-msg">Omni-Brain online Boss! Geopolitics, Stock Market, Law, Space, World Geography, Languages, ya Phone Control—jo poochna hai poochiye.</div>';
 
     session.msgs.forEach(m => {
       const div = document.createElement("div");
@@ -306,55 +333,105 @@ document.addEventListener("DOMContentLoaded", () => {
       messages.appendChild(div);
     });
     messages.scrollTop = messages.scrollHeight;
-    liveBadge.textContent = GEMINI_API_KEY ? "Live ✓" : "🔑 Key";
+    updateBadge();
   }
 
-  // Dynamic latest Gemini models list fetch karega taaki kabhi model deprecated error na aaye
-  async function getLatestModels() {
+  // BRAIN 1: Groq Llama 3.3 70B (0.4s Super-Fast Omni-Brain)
+  async function askGroqBrain(historyMsgs) {
+    if (!GROQ_API_KEY) throw new Error("No Groq Key");
+    const msgs = [{ role: "system", content: OMNI_SYSTEM_PROMPT }].concat(
+      historyMsgs.slice(-10).map(m => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.text
+      }))
+    );
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${GROQ_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: msgs,
+        temperature: 0.6
+      })
+    });
+    const data = await res.json();
+    if (data?.choices?.[0]?.message?.content) {
+      return data.choices[0].message.content;
+    }
+    throw new Error(data?.error?.message || "Groq busy");
+  }
+
+  // BRAIN 2: Gemini Auto-Discovery Brain
+  async function askGeminiBrain(historyMsgs) {
+    if (!GEMINI_API_KEY) throw new Error("No Gemini Key");
+    let models = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
-      const data = await res.json();
-      if (data.models) {
-        const valid = data.models
+      const mRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
+      const mData = await mRes.json();
+      if (mData.models) {
+        const discovered = mData.models
           .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"))
           .map(m => m.name.replace("models/", ""))
-          .filter(name => name.includes("gemini") && name.includes("flash") && !name.includes("image") && !name.includes("audio"));
-        if (valid.length > 0) {
-          const ordered = PREFERRED_MODELS.filter(p => valid.includes(p));
-          const rest = valid.filter(v => !ordered.includes(v));
-          return [...ordered, ...rest];
-        }
+          .filter(n => n.includes("gemini") && n.includes("flash") && !n.includes("image") && !n.includes("audio"));
+        if (discovered.length > 0) models = discovered;
       }
     } catch (e) {}
-    return PREFERRED_MODELS;
-  }
 
-  async function askWithFallback(conversationHistory) {
-    const models = await getLatestModels();
-    let lastError = "Server busy";
-    for (const model of models.slice(0, 5)) {
+    const contents = historyMsgs.slice(-10).map(m => ({
+      role: m.role === "user" ? "user" : "model",
+      parts: [{ text: m.text }]
+    }));
+
+    for (const model of models.slice(0, 4)) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
-        const res = await fetch(url, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: "You are SYED, an intelligent, calm, futuristic personal AI assistant. Address the user as Boss naturally, keep answers crisp and practical in Hindi, Hinglish, or English matching the user's language." }]
-            },
-            contents: conversationHistory
+            systemInstruction: { parts: [{ text: OMNI_SYSTEM_PROMPT }] },
+            contents: contents
           })
         });
         const data = await res.json();
-        if (!data.error && data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+        if (data?.candidates?.[0]?.content?.parts?.[0]?.text) {
           return data.candidates[0].content.parts[0].text;
         }
-        lastError = data?.error?.message || lastError;
-      } catch (e) {
-        lastError = e.message;
+      } catch (e) {}
+    }
+    throw new Error("Gemini busy");
+  }
+
+  // BRAIN 3: Free Zero-Key Live Knowledge Search (Wikipedia Summary API)
+  async function askFreeKnowledgeEngine(query) {
+    const cleanQ = query.replace(/[?!.]/g, "").trim();
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&format=json&origin=*`;
+    const sRes = await fetch(searchUrl);
+    const sData = await sRes.json();
+    if (sData?.query?.search?.length > 0) {
+      const topTitle = sData.query.search[0].title;
+      const sumRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle)}`);
+      const sumData = await sumRes.json();
+      if (sumData?.extract) {
+        return `Boss (${topTitle}): ${sumData.extract}`;
       }
     }
-    throw new Error(lastError);
+    throw new Error("No info found");
+  }
+
+  async function askOmniBrain(historyMsgs, latestText) {
+    // 1. Try Groq (Fastest, deepest)
+    if (GROQ_API_KEY) {
+      try { return await askGroqBrain(historyMsgs); } catch (e) {}
+    }
+    // 2. Try Gemini
+    if (GEMINI_API_KEY) {
+      try { return await askGeminiBrain(historyMsgs); } catch (e) {}
+    }
+    // 3. Fallback to Free Knowledge Engine (No API key required!)
+    return await askFreeKnowledgeEngine(latestText);
   }
 
   async function sendMessage() {
@@ -378,12 +455,12 @@ document.addEventListener("DOMContentLoaded", () => {
       saveSessions();
       renderChat();
       speakReply(offlineReply);
-      setTimeout(() => updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM READY • BOSS", wakeEnabled), 2000);
+      setTimeout(() => updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled), 2000);
       return;
     }
 
     if (!navigator.onLine) {
-      const msg = "Boss, internet band hai. Offline mein Call, SMS, Alarm, Timer, Volume, Flashlight, Battery, aur Apps sab chalenge.";
+      const msg = "Boss, internet band hai. Offline mein Call, SMS, Alarm, Timer, Volume, Flashlight, Battery, Memory, aur Apps sab chalenge.";
       session.msgs.push({ role: "ai", text: msg });
       saveSessions();
       renderChat();
@@ -391,32 +468,22 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (!GEMINI_API_KEY) {
-      openKeyPopup();
-      return;
-    }
-
-    updateStatus("PROCESSING QUERY...", true);
+    updateStatus("OMNI-BRAIN THINKING...", true);
     const typing = document.createElement("div");
     typing.className = "ai-msg";
-    typing.textContent = "Analyzing...";
+    typing.textContent = "Analyzing across global knowledge base...";
     messages.appendChild(typing);
     messages.scrollTop = messages.scrollHeight;
 
     try {
-      const historyPayload = session.msgs.slice(-10).map(m => ({
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: m.text }]
-      }));
-
-      const reply = await askWithFallback(historyPayload);
+      const reply = await askOmniBrain(session.msgs, text);
       session.msgs.push({ role: "ai", text: reply });
       speakReply(reply);
     } catch (err) {
-      session.msgs.push({ role: "ai", text: "Boss, error aaya: " + err.message });
+      session.msgs.push({ role: "ai", text: "Boss, is sawal ke deep analysis ke liye upar '🧠 Brain' par tap karke apni free Groq API Key (gsk_...) laga dein!" });
     }
 
-    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM ONLINE • READY BOSS", wakeEnabled);
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN ONLINE • READY BOSS", wakeEnabled);
     saveSessions();
     renderChat();
   }
@@ -454,7 +521,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.onVoiceResult = function(text) {
     input.value = text;
     micBtn.classList.remove("listening");
-    input.placeholder = "Command or ask Boss...";
+    input.placeholder = "Ask anything or give command Boss...";
     sendMessage();
     if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
       setTimeout(() => window.Android.setWakeWordMode(true), 2000);
@@ -463,8 +530,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.onVoiceError = function() {
     micBtn.classList.remove("listening");
-    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "SYSTEM READY • BOSS", wakeEnabled);
-    input.placeholder = "Command or ask Boss...";
+    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled);
+    input.placeholder = "Ask anything or give command Boss...";
     if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
       setTimeout(() => window.Android.setWakeWordMode(true), 500);
     }

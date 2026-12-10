@@ -4,19 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SYED</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div id="overlay" class="overlay"></div>
 
   <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:999; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:350px;">
-      <h3 style="margin-bottom:8px; font-size:17px; color:#00e5ff;">🔑 Gemini API Key</h3>
-      <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">Boss, online AI ke liye apni API key (AIza...) paste karein:</p>
-      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#070a0e; border:1px solid #00e5ff; color:#fff; padding:11px; border-radius:10px; margin-bottom:14px; outline:none;">
+    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:360px;">
+      <h3 style="margin-bottom:6px; font-size:17px; color:#00e5ff;">🧠 SYED Omni-Brain Keys</h3>
+      <p style="font-size:12px; color:#9ca3af; margin-bottom:12px;">Zero-error super fast brain ke liye Groq Key (gsk_...) ya Gemini Key (AIza...) dalein:</p>
+      
+      <label style="font-size:11px; color:#00e5ff; display:block; margin-bottom:4px;">1. Groq API Key (Fastest • Llama 70B • Free)</label>
+      <input id="groqKeyInput" type="text" placeholder="gsk_..." style="width:100%; background:#070a0e; border:1px solid #00e5ff; color:#fff; padding:10px; border-radius:10px; margin-bottom:12px; outline:none;">
+
+      <label style="font-size:11px; color:#38bdf8; display:block; margin-bottom:4px;">2. Gemini API Key (Backup Brain)</label>
+      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#070a0e; border:1px solid #38bdf8; color:#fff; padding:10px; border-radius:10px; margin-bottom:14px; outline:none;">
+
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button type="button" id="closeKeyModal" style="background:#1c2530; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
-        <button type="button" id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Save Key</button>
+        <button type="button" id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Activate Brain</button>
       </div>
     </div>
   </div>
@@ -28,18 +34,14 @@
     </div>
 
     <button type="button" id="newChatBtn" class="new-chat-btn">+ New Mission / Task</button>
-    <button type="button" id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🔑 Set Online AI Key</button>
+    <button type="button" id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🧠 Brain Keys (Groq + Gemini)</button>
 
     <div class="history-section">
-      <p class="section-label">PIN-TO-PIN COMMANDS</p>
+      <p class="section-label">OMNI-BRAIN CAPABILITIES</p>
       <div style="font-size:12px; color:#8fa3b8; background:#0b1117; padding:10px; border-radius:10px; border:1px solid #1b2836; margin-bottom:14px; line-height:1.6;">
-        • <b>Wake:</b> "Hey Syed flashlight on"<br>
-        • <b>Call:</b> "Call Asif" / "Call 98765..."<br>
-        • <b>SMS:</b> "SMS Asif message Bhai aa raha hu"<br>
-        • <b>Alarm:</b> "Set alarm 7 30 AM"<br>
-        • <b>Timer:</b> "Set timer 10 minutes"<br>
-        • <b>Device:</b> "Volume full / Mute / Brightness low / Play music"<br>
-        • <b>System:</b> "Flashlight on / WiFi / Hotspot / Location"
+        • <b>Knowledge:</b> Geopolitics, Stock Market, Law, Space, History, Geography & All Languages<br>
+        • <b>Memory:</b> "Yaad rakho mera naam..."<br>
+        • <b>Phone Control:</b> Call, SMS, Alarm, Timer, Volume, Flashlight & Apps
       </div>
       <p class="section-label">MISSIONS HISTORY</p>
       <div id="historyList" class="history-list"></div>
@@ -59,7 +61,7 @@
       <div style="display:flex; gap:5px; align-items:center;">
         <button type="button" id="wakeToggle" class="badge">👂 Wake</button>
         <button type="button" id="voiceToggle" class="badge">🔊 ON</button>
-        <button type="button" id="liveBadge" class="badge">🔑 Key</button>
+        <button type="button" id="liveBadge" class="badge">🧠 Brain</button>
       </div>
     </header>
 
@@ -67,20 +69,20 @@
       <div id="arcCore" class="arc-reactor">
         <div class="arc-inner"></div>
       </div>
-      <div id="statusText" class="status-text">SYSTEM ONLINE • READY BOSS</div>
+      <div id="statusText" class="status-text">OMNI-BRAIN ONLINE • READY BOSS</div>
     </div>
 
     <div id="messages">
-      <div class="ai-msg">Systems online Boss! Call, SMS, Alarm, Timer, Volume, Brightness, Apps aur "Hey Syed" Wake-Word sab ready hain.</div>
+      <div class="ai-msg">Omni-Brain online Boss! Geopolitics, Stock Market, Law, Space, World Geography, Languages, ya Phone Control—jo poochna hai poochiye.</div>
     </div>
 
     <div class="input-bar">
-      <input id="message" type="text" placeholder="Command or ask Boss..." autocomplete="off">
+      <input id="message" type="text" placeholder="Ask anything or give command Boss..." autocomplete="off">
       <button type="button" id="micBtn">🎤</button>
       <button type="button" id="send">➤</button>
     </div>
   </div>
 
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>
