@@ -69,7 +69,19 @@ public class MainActivity extends Activity {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS) {
                     tts.setLanguage(new Locale("en", "IN"));
-                    tts.setSpeechRate(1.05f);
+                    tts.setSpeechRate(0.88f);
+                    tts.setPitch(0.90f);
+                    try {
+                        for (android.speech.tts.Voice v : tts.getVoices()) {
+                            String name = v.getName().toLowerCase();
+                            if (v.getLocale().getCountry().equals("IN") &&
+                                (name.contains("male") || name.contains("iod") || name.contains("network")) &&
+                                !v.isNetworkConnectionRequired()) {
+                                tts.setVoice(v);
+                                break;
+                            }
+                        }
+                    } catch (Exception ignored) {}
                 }
             });
         } catch (Exception ignored) {}
