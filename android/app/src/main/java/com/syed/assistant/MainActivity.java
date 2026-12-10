@@ -22,9 +22,6 @@ import android.provider.AlarmClock;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.telephony.SmsManager;
 import android.view.KeyEvent;
@@ -34,19 +31,37 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import java.util.ArrayList;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.json.JSONObject;
+import org.vosk.Model;
+import org.vosk.Recognizer;
+import org.vosk.android.RecognitionListener;
+import org.vosk.android.SpeechService;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements RecognitionListener {
     private WebView webView;
     private TextToSpeech tts;
-    private SpeechRecognizer speechRecognizer;
+    private Model voskModel;
+    private SpeechService speechService;
+    private boolean isModelReady = false;
+    private boolean isDownloadingModel = false;
     private boolean wakeWordMode = false;
     private boolean continuousMic = false;
-    private boolean isListening = false;
     private boolean isSpeakingNow = false;
     private Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip";
+    private static final String MODEL_FOLDER = "vosk-model-small-en-in-0.4";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,22 +86,9 @@ public class MainActivity extends Activity {
                     tts.setLanguage(new Locale("en", "IN"));
                     tts.setSpeechRate(0.88f);
                     tts.setPitch(0.90f);
-                    try {
-                        for (android.speech.tts.Voice v : tts.getVoices()) {
-                            String name = v.getName().toLowerCase();
-                            if (v.getLocale().getCountry().equals("IN") &&
-                                (name.contains("male") || name.contains("iod") || name.contains("network")) &&
-                                !v.isNetworkConnectionRequired()) {
-                                tts.setVoice(v);
-                                break;
-                            }
-                        }
-                    } catch (Exception ignored) {}
                 }
             });
         } catch (Exception ignored) {}
-
-        setupSpeechRecognizer();
 
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -133,8 +135,11 @@ public class MainActivity extends Activity {
                     }
                     continuousMic = true;
                     isSpeakingNow = false;
-                    stopListeningInternal();
-                    mainHandler.postDelayed(() -> startListeningInternal(), 150);
+                    if (!isModelReady) {
+                        initOfflineVoskModel(true);
+                    } else {
+                        startCustomVoskMic();
+                    }
                 });
             }
 
@@ -142,7 +147,7 @@ public class MainActivity extends Activity {
             public void stopVoice() {
                 runOnUiThread(() -> {
                     continuousMic = false;
-                    stopListeningInternal();
+                    stopCustomVoskMic();
                 });
             }
 
@@ -150,10 +155,8 @@ public class MainActivity extends Activity {
             public void pauseMicForSpeech(boolean pause) {
                 runOnUiThread(() -> {
                     isSpeakingNow = pause;
-                    if (pause) {
-                        stopListeningInternal();
-                    } else if (continuousMic || wakeWordMode) {
-                        mainHandler.postDelayed(() -> startListeningInternal(), 300);
+                    if (speechService != null) {
+                        speechService.setPause(pause);
                     }
                 });
             }
@@ -162,10 +165,11 @@ public class MainActivity extends Activity {
             public void setWakeWordMode(boolean enabled) {
                 runOnUiThread(() -> {
                     wakeWordMode = enabled;
-                    if (enabled && !continuousMic && !isSpeakingNow) {
-                        startListeningInternal();
+                    if (enabled && !continuousMic) {
+                        if (!isModelReady) initOfflineVoskModel(true);
+                        else startCustomVoskMic();
                     } else if (!enabled && !continuousMic) {
-                        stopListeningInternal();
+                        stopCustomVoskMic();
                     }
                 });
             }
@@ -397,6 +401,160 @@ public class MainActivity extends Activity {
         }
 
         setContentView(webView);
+
+        // App open hote hi background mein offline Vosk voice model prepare karein
+        initOfflineVoskModel(false);
+    }
+
+    private void initOfflineVoskModel(boolean autoStartMicAfterLoad) {
+        if (isModelReady) {
+            if (autoStartMicAfterLoad) runOnUiThread(this::startCustomVoskMic);
+            return;
+        }
+        if (isDownloadingModel) return;
+        isDownloadingModel = true;
+
+        new Thread(() -> {
+            try {
+                File modelDir = new File(getFilesDir(), MODEL_FOLDER);
+                if (!modelDir.exists() || !new File(modelDir, "conf").exists()) {
+                    runOnUiThread(() -> webView.evaluateJavascript("onVoicePartial('Downloading offline voice engine (36MB) once...')", null));
+                    File zipFile = new File(getCacheDir(), "vosk_model.zip");
+                    URL url = new URL(MODEL_URL);
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.connect();
+
+                    InputStream input = new BufferedInputStream(conn.getInputStream());
+                    FileOutputStream output = new FileOutputStream(zipFile);
+                    byte[] data = new byte[8192];
+                    int count;
+                    while ((count = input.read(data)) != -1) {
+                        output.write(data, 0, count);
+                    }
+                    output.flush();
+                    output.close();
+                    input.close();
+
+                    runOnUiThread(() -> webView.evaluateJavascript("onVoicePartial('Installing offline mic engine...')", null));
+                    unzipFile(zipFile, getFilesDir());
+                    zipFile.delete();
+                }
+
+                voskModel = new Model(modelDir.getAbsolutePath());
+                isModelReady = true;
+                isDownloadingModel = false;
+
+                runOnUiThread(() -> {
+                    webView.evaluateJavascript("onVoicePartial('')", null);
+                    if (autoStartMicAfterLoad || continuousMic || wakeWordMode) {
+                        startCustomVoskMic();
+                    }
+                });
+            } catch (Exception e) {
+                isDownloadingModel = false;
+                runOnUiThread(() -> webView.evaluateJavascript("onVoicePartial('Offline mic setup ke liye 1 baar net ON karein Boss')", null));
+            }
+        }).start();
+    }
+
+    private void unzipFile(File zipFile, File targetDir) throws Exception {
+        ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)));
+        ZipEntry ze;
+        byte[] buffer = new byte[8192];
+        while ((ze = zis.getNextEntry()) != null) {
+            File file = new File(targetDir, ze.getName());
+            if (ze.isDirectory()) {
+                file.mkdirs();
+            } else {
+                file.getParentFile().mkdirs();
+                FileOutputStream fout = new FileOutputStream(file);
+                int count;
+                while ((count = zis.read(buffer)) != -1) {
+                    fout.write(buffer, 0, count);
+                }
+                fout.close();
+            }
+            zis.closeEntry();
+        }
+        zis.close();
+    }
+
+    private void startCustomVoskMic() {
+        if (!isModelReady || voskModel == null) return;
+        try {
+            if (speechService != null) {
+                speechService.stop();
+                speechService.shutdown();
+                speechService = null;
+            }
+            Recognizer rec = new Recognizer(voskModel, 16000.0f);
+            speechService = new SpeechService(rec, 16000.0f);
+            speechService.startListening(this);
+            webView.evaluateJavascript("onVoiceReady()", null);
+        } catch (Exception ignored) {}
+    }
+
+    private void stopCustomVoskMic() {
+        try {
+            if (speechService != null) {
+                speechService.stop();
+                speechService.shutdown();
+                speechService = null;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // Vosk Live Partial Text Callback
+    @Override
+    public void onPartialResult(String hypothesis) {
+        if (isSpeakingNow) return;
+        try {
+            JSONObject obj = new JSONObject(hypothesis);
+            String partial = obj.optString("partial", "").trim();
+            if (!partial.isEmpty() && continuousMic) {
+                String escaped = escapeJs(partial);
+                runOnUiThread(() -> webView.evaluateJavascript("onVoicePartial('" + escaped + "')", null));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // Vosk Final Sentence Result Callback (Continuous — never turns OFF!)
+    @Override
+    public void onResult(String hypothesis) {
+        if (isSpeakingNow) return;
+        try {
+            JSONObject obj = new JSONObject(hypothesis);
+            String text = obj.optString("text", "").trim();
+            if (!text.isEmpty()) {
+                String escaped = escapeJs(text);
+                runOnUiThread(() -> {
+                    if (continuousMic) {
+                        webView.evaluateJavascript("onVoiceResult('" + escaped + "')", null);
+                    } else if (wakeWordMode) {
+                        webView.evaluateJavascript("onWakeSpeech('" + escaped + "')", null);
+                    }
+                });
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onFinalResult(String hypothesis) {
+        onResult(hypothesis);
+    }
+
+    @Override
+    public void onError(Exception exception) {
+        if (continuousMic || wakeWordMode) {
+            mainHandler.postDelayed(this::startCustomVoskMic, 500);
+        }
+    }
+
+    @Override
+    public void onTimeout() {
+        if (continuousMic || wakeWordMode) {
+            startCustomVoskMic();
+        }
     }
 
     private String findNumberFromContacts(String query) {
@@ -428,87 +586,6 @@ public class MainActivity extends Activity {
         return s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
     }
 
-    private void setupSpeechRecognizer() {
-        try {
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            speechRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override
-                public void onReadyForSpeech(Bundle params) {
-                    isListening = true;
-                    if (continuousMic) {
-                        webView.evaluateJavascript("onVoiceReady()", null);
-                    }
-                }
-
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() { isListening = false; }
-
-                @Override
-                public void onPartialResults(Bundle partialResults) {
-                    ArrayList<String> partial = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (partial != null && !partial.isEmpty() && continuousMic) {
-                        String liveText = escapeJs(partial.get(0));
-                        webView.evaluateJavascript("onVoicePartial('" + liveText + "')", null);
-                    }
-                }
-
-                @Override
-                public void onError(int error) {
-                    isListening = false;
-                    // Jab tak user khud OFF na kare, continuousMic ON rahega aur apne aap dubara sunega
-                    if ((continuousMic || wakeWordMode) && !isSpeakingNow) {
-                        mainHandler.postDelayed(() -> startListeningInternal(), 500);
-                    }
-                }
-
-                @Override
-                public void onResults(Bundle results) {
-                    isListening = false;
-                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        String spoken = escapeJs(matches.get(0));
-                        if (continuousMic) {
-                            webView.evaluateJavascript("onVoiceResult('" + spoken + "')", null);
-                        } else {
-                            webView.evaluateJavascript("onWakeSpeech('" + spoken + "')", null);
-                        }
-                    }
-                    // Result bhejne ke baad bhi continuous loop chalta rahega
-                    if ((continuousMic || wakeWordMode) && !isSpeakingNow) {
-                        mainHandler.postDelayed(() -> startListeningInternal(), 700);
-                    }
-                }
-
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-        } catch (Exception ignored) {}
-    }
-
-    private void startListeningInternal() {
-        if (speechRecognizer == null || isListening || isSpeakingNow) return;
-        try {
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L);
-            speechRecognizer.startListening(intent);
-        } catch (Exception ignored) {}
-    }
-
-    private void stopListeningInternal() {
-        try {
-            if (speechRecognizer != null) {
-                speechRecognizer.cancel();
-                isListening = false;
-            }
-        } catch (Exception ignored) {}
-    }
-
     private boolean isOnline() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -532,8 +609,8 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         wakeWordMode = false;
         continuousMic = false;
-        stopListeningInternal();
-        if (speechRecognizer != null) speechRecognizer.destroy();
+        stopCustomVoskMic();
+        if (voskModel != null) voskModel.close();
         if (tts != null) {
             tts.stop();
             tts.shutdown();
