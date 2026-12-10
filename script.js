@@ -43,7 +43,7 @@ You have deep, authoritative mastery across EVERY domain:
 
 Rules:
 - Address the user naturally as "Boss".
-- Give accurate, clear, structured, and direct answers with real numbers and facts.
+- Talk like a warm, intelligent, loyal friend and assistant. Handle both casual everyday chats naturally in Hinglish/Hindi/English AND deep expert queries with real facts.
 - Current Date & Time: ${new Date().toLocaleString("en-IN")}.
 - User's Permanent Memory Facts: ${brainMemory.length ? brainMemory.join(" | ") : "User is Boss (Syed Shoaib Ahmed) based in Bengaluru, India."}`;
 
@@ -149,8 +149,29 @@ Rules:
       .replace(/^(hey|hi|hii|ok|okay|hello|a|eh)?\s*(syed|sayed|said|saied|shoaib)[,\s]*/i, "")
       .trim();
 
-    if (!cmd || /^(hi|hii|hello|hey|salam|assalamualaikum)$/.test(cmd)) {
-      return "Ji Boss! Omni-Brain ready hai. Geopolitics, Stock Market, Law, Space, ya Phone Control—kya hukm hai?";
+    if (!cmd || /^(hi|hii|hello|hey|salam|assalamualaikum|namaste)$/.test(cmd)) {
+      return "Walaikum Assalam Boss! Bataiye, aaj kya plan hai?";
+    }
+    if (cmd.includes("kya haal") || cmd.includes("kaise ho") || cmd.includes("how are you") || cmd.includes("kaisa hai")) {
+      return "Ekdam first class Boss! Mere saare systems 100% active hain. Aap sunaiye, din kaisa ja raha hai?";
+    }
+    if (cmd.includes("kya kar rahe") || cmd.includes("kya kar raha") || cmd.includes("what are you doing")) {
+      return "Bas aapke agle mission aur commands ka intezar kar raha hoon Boss. Bataiye kya karna hai?";
+    }
+    if (cmd.includes("kaun ho") || cmd.includes("who are you") || cmd.includes("tumhara naam")) {
+      return "Main SYED hoon Boss — aapka apna personal AI assistant, hamesha aapki service mein.";
+    }
+    if (cmd.includes("thank") || cmd.includes("shukriya") || cmd.includes("dhanyavad")) {
+      return "Always ready for you Boss! Aur koi kaam ho toh bas boliye.";
+    }
+    if (cmd.includes("bore") || cmd.includes("thak gaya") || cmd.includes("mood off")) {
+      return "Koi baat nahi Boss, thoda break le lijiye. Chahein toh koi gaana bajau ya kisi interesting topic par baat karein?";
+    }
+    if (cmd.includes("good morning") || cmd.includes("subah bakhair")) {
+      return "Good morning Boss! Aaj ka din zabardast rahega. Bataiye pehla task kya hai?";
+    }
+    if (cmd.includes("good night") || cmd.includes("shabba khair")) {
+      return "Good night Boss! Aaram kijiye, main background mein alerts aur alarms par nazar rakhunga.";
     }
 
     // Permanent Memory Save: "yaad rakho ..." or "remember ..."
