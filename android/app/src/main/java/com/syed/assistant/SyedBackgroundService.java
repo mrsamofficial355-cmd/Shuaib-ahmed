@@ -26,6 +26,7 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -43,6 +44,7 @@ public class SyedBackgroundService extends Service {
     private TextToSpeech tts;
     private Handler handler = new Handler(Looper.getMainLooper());
     private boolean isListening = false;
+    private boolean isSpeakingNow = false;
     private boolean awaitingCommand = false;
     private static final String CHANNEL_ID = "SYED_JARVIS_CHANNEL";
 
@@ -56,12 +58,33 @@ public class SyedBackgroundService extends Service {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(new Locale("en", "IN"));
+                tts.setSpeechRate(0.92f);
+                tts.setPitch(0.95f);
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                        isSpeakingNow = true;
+                        handler.post(() -> stopListeningNow());
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        isSpeakingNow = false;
+                        if (isRunning) handler.postDelayed(() -> startListeningLoop(), 700);
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        isSpeakingNow = false;
+                        if (isRunning) handler.postDelayed(() -> startListeningLoop(), 700);
+                    }
+                });
             }
         });
 
         setupFloatingBubble();
         setupRecognizer();
-        startListeningLoop();
+        handler.postDelayed(this::startListeningLoop, 1500);
     }
 
     private void createNotificationChannel() {
@@ -126,6 +149,7 @@ public class SyedBackgroundService extends Service {
             private int initialX, initialY;
             private float initialTouchX, initialTouchY;
             private long touchStartTime;
+            private long lastTapTime = 0;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -143,11 +167,20 @@ public class SyedBackgroundService extends Service {
                         windowManager.updateViewLayout(floatingOrb, params);
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (System.currentTimeMillis() - touchStartTime < 220) {
-                            // Single tap on floating orb = SYED instantly listens
-                            awaitingCommand = true;
-                            speak("Ji Boss?");
-                            restartListeningNow();
+                        if (System.currentTimeMillis() - touchStartTime < 250) {
+                            long now = System.currentTimeMillis();
+                            if (now - lastTapTime < 450) {
+                                // Double-tap on S bubble = Return to SYED app immediately
+                                Intent backToSyed = new Intent(SyedBackgroundService.this, MainActivity.class);
+                                backToSyed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                                startActivity(backToSyed);
+                                speak("Wapas aa gaya Boss.");
+                            } else {
+                                // Single-tap on S bubble = Listen for command
+                                awaitingCommand = true;
+                                speak("Ji Boss?");
+                            }
+                            lastTapTime = now;
                         }
                         return true;
                 }
@@ -173,17 +206,22 @@ public class SyedBackgroundService extends Service {
             @Override
             public void onError(int error) {
                 isListening = false;
-                if (isRunning) handler.postDelayed(() -> startListeningLoop(), 900);
+                if (isRunning && !isSpeakingNow) {
+                    handler.postDelayed(() -> startListeningLoop(), 900);
+                }
             }
 
             @Override
             public void onResults(Bundle results) {
                 isListening = false;
+                if (isSpeakingNow) return;
                 ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (list != null && !list.isEmpty()) {
                     processGlobalVoiceCommand(list.get(0));
                 }
-                if (isRunning) handler.postDelayed(() -> startListeningLoop(), 1000);
+                if (isRunning && !isSpeakingNow) {
+                    handler.postDelayed(() -> startListeningLoop(), 1000);
+                }
             }
 
             @Override public void onPartialResults(Bundle partialResults) {}
@@ -191,16 +229,17 @@ public class SyedBackgroundService extends Service {
         });
     }
 
-    private void restartListeningNow() {
+    private void stopListeningNow() {
         try {
-            if (speechRecognizer != null) speechRecognizer.cancel();
-            isListening = false;
-            handler.postDelayed(() -> startListeningLoop(), 600);
+            if (speechRecognizer != null) {
+                speechRecognizer.cancel();
+                isListening = false;
+            }
         } catch (Exception ignored) {}
     }
 
     private void startListeningLoop() {
-        if (!isRunning || speechRecognizer == null || isListening) return;
+        if (!isRunning || speechRecognizer == null || isListening || isSpeakingNow) return;
         try {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -211,14 +250,20 @@ public class SyedBackgroundService extends Service {
 
     private void speak(String msg) {
         try {
-            if (tts != null) tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "BG_TTS");
+            if (tts != null) {
+                isSpeakingNow = true;
+                stopListeningNow();
+                tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "BG_UTTERANCE");
+            }
         } catch (Exception ignored) {}
     }
 
     private void processGlobalVoiceCommand(String raw) {
         String lower = raw.toLowerCase().trim();
-        boolean hasWakeWord = lower.matches(".*\\b(syed|sayed|said|saied)\\b.*");
+        // Khud ki awaaz ko ignore karein
+        if (lower.equals("ji boss") || lower.contains("wapas aa gaya") || lower.contains("bubble on")) return;
 
+        boolean hasWakeWord = lower.matches(".*\\b(syed|sayed|said|saied)\\b.*");
         if (!hasWakeWord && !awaitingCommand) return;
 
         String cmd = lower
@@ -232,7 +277,7 @@ public class SyedBackgroundService extends Service {
         }
         awaitingCommand = false;
 
-        // 1. Close current app / Go Home / Return to SYED app
+        // 1. Close app / Go Home / Return to SYED
         if (cmd.startsWith("close ") || cmd.contains("band karo") || cmd.contains("wapas aao") || cmd.contains("open syed") || cmd.contains("back to syed")) {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
@@ -274,7 +319,7 @@ public class SyedBackgroundService extends Service {
             return;
         }
 
-        // 4. Open Any App (e.g., "Hey Syed open YouTube")
+        // 4. Open Any App (e.g. "Hey Syed open YouTube")
         if (cmd.startsWith("open ")) {
             String appName = cmd.replaceFirst("^open\\s+", "").trim();
             PackageManager pm = getPackageManager();
@@ -295,7 +340,7 @@ public class SyedBackgroundService extends Service {
             return;
         }
 
-        // 5. Kisi aur sawal ke liye SYED ko saamne laakar bhej dein
+        // 5. Baaki sawalon ke liye SYED ko saamne laakar bhej dein
         Intent openSyed = new Intent(this, MainActivity.class);
         openSyed.putExtra("VOICE_QUERY", cmd);
         openSyed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -332,6 +377,7 @@ public class SyedBackgroundService extends Service {
     @Override
     public void onDestroy() {
         isRunning = false;
+        stopListeningNow();
         try {
             if (windowManager != null && floatingOrb != null) windowManager.removeView(floatingOrb);
             if (speechRecognizer != null) speechRecognizer.destroy();

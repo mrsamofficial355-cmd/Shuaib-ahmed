@@ -104,6 +104,13 @@ Rules:
       bgToggle.style.background = bgEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
       bgToggle.style.color = bgEnabled ? "#000" : "#00e5ff";
       bgToggle.textContent = bgEnabled ? "🌐 ON" : "🌐 BG";
+      if (bgEnabled && wakeEnabled) {
+        wakeEnabled = false;
+        wakeToggle.style.background = "rgba(0,229,255,0.12)";
+        wakeToggle.style.color = "#00e5ff";
+        wakeToggle.textContent = "👂 Wake";
+        if (window.Android && window.Android.setWakeWordMode) window.Android.setWakeWordMode(false);
+      }
       if (window.Android && window.Android.toggleBackgroundMode) {
         const msg = window.Android.toggleBackgroundMode(bgEnabled);
         updateStatus(bgEnabled ? "GLOBAL BACKGROUND ACTIVE" : "OMNI-BRAIN READY • BOSS", bgEnabled);
