@@ -43,10 +43,10 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private SpeechRecognizer speechRecognizer;
     private boolean wakeWordMode = false;
-    private boolean manualMicActive = false;
+    private boolean continuousMic = false;
     private boolean isListening = false;
+    private boolean isSpeakingNow = false;
     private Handler mainHandler = new Handler(Looper.getMainLooper());
-    private static final int VOICE_REQ = 101;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,7 +59,8 @@ public class MainActivity extends Activity {
                     Manifest.permission.CAMERA,
                     Manifest.permission.CALL_PHONE,
                     Manifest.permission.READ_CONTACTS,
-                    Manifest.permission.SEND_SMS
+                    Manifest.permission.SEND_SMS,
+                    Manifest.permission.POST_NOTIFICATIONS
                 }, 1);
             }
         } catch (Exception ignored) {}
@@ -118,21 +119,30 @@ public class MainActivity extends Activity {
                         webView.evaluateJavascript("onVoiceError()", null);
                         return;
                     }
+                    continuousMic = true;
+                    isSpeakingNow = false;
                     stopListeningInternal();
-                    manualMicActive = true;
-                    if (speechRecognizer != null) {
-                        startListeningInternal();
-                    } else {
-                        launchFallbackVoiceDialog();
-                    }
+                    mainHandler.postDelayed(() -> startListeningInternal(), 150);
                 });
             }
 
             @JavascriptInterface
             public void stopVoice() {
                 runOnUiThread(() -> {
-                    manualMicActive = false;
+                    continuousMic = false;
                     stopListeningInternal();
+                });
+            }
+
+            @JavascriptInterface
+            public void pauseMicForSpeech(boolean pause) {
+                runOnUiThread(() -> {
+                    isSpeakingNow = pause;
+                    if (pause) {
+                        stopListeningInternal();
+                    } else if (continuousMic || wakeWordMode) {
+                        mainHandler.postDelayed(() -> startListeningInternal(), 300);
+                    }
                 });
             }
 
@@ -140,9 +150,9 @@ public class MainActivity extends Activity {
             public void setWakeWordMode(boolean enabled) {
                 runOnUiThread(() -> {
                     wakeWordMode = enabled;
-                    if (enabled && !manualMicActive) {
+                    if (enabled && !continuousMic && !isSpeakingNow) {
                         startListeningInternal();
-                    } else if (!enabled && !manualMicActive) {
+                    } else if (!enabled && !continuousMic) {
                         stopListeningInternal();
                     }
                 });
@@ -377,18 +387,6 @@ public class MainActivity extends Activity {
         setContentView(webView);
     }
 
-    private void launchFallbackVoiceDialog() {
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-        try {
-            startActivityForResult(intent, VOICE_REQ);
-        } catch (Exception e) {
-            manualMicActive = false;
-            webView.evaluateJavascript("onVoiceError()", null);
-        }
-    }
-
     private String findNumberFromContacts(String query) {
         String cleanDigits = query.replaceAll("[^0-9+]", "");
         if (cleanDigits.length() >= 7) {
@@ -426,7 +424,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onReadyForSpeech(Bundle params) {
                     isListening = true;
-                    if (manualMicActive) {
+                    if (continuousMic) {
                         webView.evaluateJavascript("onVoiceReady()", null);
                     }
                 }
@@ -439,28 +437,18 @@ public class MainActivity extends Activity {
                 @Override
                 public void onPartialResults(Bundle partialResults) {
                     ArrayList<String> partial = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (partial != null && !partial.isEmpty()) {
+                    if (partial != null && !partial.isEmpty() && continuousMic) {
                         String liveText = escapeJs(partial.get(0));
-                        if (manualMicActive) {
-                            // Bolte waqt live text seedha input box mein dikhayega
-                            webView.evaluateJavascript("onVoicePartial('" + liveText + "')", null);
-                        }
+                        webView.evaluateJavascript("onVoicePartial('" + liveText + "')", null);
                     }
                 }
 
                 @Override
                 public void onError(int error) {
                     isListening = false;
-                    if (manualMicActive) {
-                        manualMicActive = false;
-                        // Agar error 7 (no match) ya client error aaye toh fallback dialog ya clean reset
-                        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
-                            launchFallbackVoiceDialog();
-                        } else {
-                            webView.evaluateJavascript("onVoiceError()", null);
-                        }
-                    } else if (wakeWordMode) {
-                        mainHandler.postDelayed(() -> startListeningInternal(), 800);
+                    // Jab tak user khud OFF na kare, continuousMic ON rahega aur apne aap dubara sunega
+                    if ((continuousMic || wakeWordMode) && !isSpeakingNow) {
+                        mainHandler.postDelayed(() -> startListeningInternal(), 500);
                     }
                 }
 
@@ -470,19 +458,15 @@ public class MainActivity extends Activity {
                     ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
                         String spoken = escapeJs(matches.get(0));
-                        if (manualMicActive) {
-                            manualMicActive = false;
+                        if (continuousMic) {
                             webView.evaluateJavascript("onVoiceResult('" + spoken + "')", null);
                         } else {
                             webView.evaluateJavascript("onWakeSpeech('" + spoken + "')", null);
                         }
-                    } else if (manualMicActive) {
-                        manualMicActive = false;
-                        webView.evaluateJavascript("onVoiceError()", null);
                     }
-
-                    if (wakeWordMode && !manualMicActive) {
-                        mainHandler.postDelayed(() -> startListeningInternal(), 900);
+                    // Result bhejne ke baad bhi continuous loop chalta rahega
+                    if ((continuousMic || wakeWordMode) && !isSpeakingNow) {
+                        mainHandler.postDelayed(() -> startListeningInternal(), 700);
                     }
                 }
 
@@ -492,21 +476,16 @@ public class MainActivity extends Activity {
     }
 
     private void startListeningInternal() {
-        if (speechRecognizer == null || isListening) return;
+        if (speechRecognizer == null || isListening || isSpeakingNow) return;
         try {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L);
             speechRecognizer.startListening(intent);
-        } catch (Exception e) {
-            if (manualMicActive) {
-                manualMicActive = false;
-                launchFallbackVoiceDialog();
-            }
-        }
+        } catch (Exception ignored) {}
     }
 
     private void stopListeningInternal() {
@@ -529,20 +508,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == VOICE_REQ && resultCode == RESULT_OK && data != null) {
-            ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (results != null && !results.isEmpty()) {
-                String text = escapeJs(results.get(0));
-                webView.evaluateJavascript("onVoiceResult('" + text + "')", null);
-                return;
-            }
-        }
-        webView.evaluateJavascript("onVoiceError()", null);
-    }
-
-    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent != null && intent.hasExtra("VOICE_QUERY")) {
@@ -554,7 +519,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         wakeWordMode = false;
-        manualMicActive = false;
+        continuousMic = false;
         stopListeningInternal();
         if (speechRecognizer != null) speechRecognizer.destroy();
         if (tts != null) {

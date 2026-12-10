@@ -63,8 +63,8 @@ Rules:
     if (!voiceEnabled) return;
     const cleanText = text.replace(/[*#_`]/g, "");
     isSpeaking = true;
-    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-      window.Android.setWakeWordMode(false);
+    if (window.Android && window.Android.pauseMicForSpeech) {
+      window.Android.pauseMicForSpeech(true);
     }
     try {
       if (window.Android && typeof window.Android.speak === "function") {
@@ -80,8 +80,8 @@ Rules:
     const waitMs = Math.min(Math.max(cleanText.length * 55, 1200), 6000);
     setTimeout(() => {
       isSpeaking = false;
-      if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-        window.Android.setWakeWordMode(true);
+      if (window.Android && window.Android.pauseMicForSpeech) {
+        window.Android.pauseMicForSpeech(false);
       }
     }, waitMs);
   }
@@ -524,47 +524,54 @@ Rules:
 
   micBtn.addEventListener("click", () => {
     if (!window.Android || typeof window.Android.startVoice !== "function") return;
+    isManualMicListening = !isManualMicListening;
     if (isManualMicListening) {
-      isManualMicListening = false;
+      input.value = "";
+      micBtn.classList.add("listening");
+      micBtn.style.background = "#00e5ff";
+      micBtn.style.color = "#000";
+      updateStatus("MIC CONTINUOUS ON • BOLIYE BOSS", true);
+      input.placeholder = "Continuous listening ON...";
+      window.Android.startVoice();
+    } else {
       micBtn.classList.remove("listening");
+      micBtn.style.background = "";
+      micBtn.style.color = "";
+      updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled);
       input.placeholder = "Ask anything or give command Boss...";
       if (window.Android.stopVoice) window.Android.stopVoice();
-      return;
     }
-    isManualMicListening = true;
-    input.value = "";
-    micBtn.classList.add("listening");
-    updateStatus("LISTENING TO BOSS...", true);
-    input.placeholder = "Boliye Boss...";
-    window.Android.startVoice();
   });
 
   window.onVoiceReady = function() {
-    isManualMicListening = true;
-    micBtn.classList.add("listening");
-    input.placeholder = "Sun raha hoon Boss...";
+    if (isManualMicListening) {
+      micBtn.classList.add("listening");
+      input.placeholder = "Sun raha hoon Boss (ON)...";
+    }
   };
 
-  // Bolte waqt har word live input box mein dikhega
   window.onVoicePartial = function(partialText) {
-    input.value = partialText;
+    if (isManualMicListening) {
+      input.value = partialText;
+    }
   };
 
   window.onVoiceResult = function(text) {
-    isManualMicListening = false;
     input.value = text;
-    micBtn.classList.remove("listening");
-    input.placeholder = "Ask anything or give command Boss...";
+    // Mic ko OFF nahi karenge — sirf message bhej kar mic ko ON hi rakhenge!
     setTimeout(() => {
       sendMessage();
-    }, 250);
+      if (isManualMicListening) {
+        input.placeholder = "Continuous listening ON...";
+      }
+    }, 200);
   };
 
   window.onVoiceError = function() {
-    isManualMicListening = false;
-    micBtn.classList.remove("listening");
-    updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled);
-    input.placeholder = "Ask anything or give command Boss...";
+    if (!isManualMicListening) {
+      micBtn.classList.remove("listening");
+      input.placeholder = "Ask anything or give command Boss...";
+    }
   };
 
   sendBtn.addEventListener("click", sendMessage);
