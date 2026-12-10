@@ -96,6 +96,22 @@ Rules:
   });
   voiceToggle.textContent = voiceEnabled ? "🔊 ON" : "🔇 OFF";
 
+  const bgToggle = document.getElementById("bgToggle");
+  let bgEnabled = false;
+  if (bgToggle) {
+    bgToggle.addEventListener("click", () => {
+      bgEnabled = !bgEnabled;
+      bgToggle.style.background = bgEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
+      bgToggle.style.color = bgEnabled ? "#000" : "#00e5ff";
+      bgToggle.textContent = bgEnabled ? "🌐 ON" : "🌐 BG";
+      if (window.Android && window.Android.toggleBackgroundMode) {
+        const msg = window.Android.toggleBackgroundMode(bgEnabled);
+        updateStatus(bgEnabled ? "GLOBAL BACKGROUND ACTIVE" : "OMNI-BRAIN READY • BOSS", bgEnabled);
+        speakReply(msg);
+      }
+    });
+  }
+
   wakeToggle.addEventListener("click", () => {
     wakeEnabled = !wakeEnabled;
     wakeToggle.style.background = wakeEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";

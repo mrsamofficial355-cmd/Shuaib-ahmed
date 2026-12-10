@@ -85,6 +85,27 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
+            public String toggleBackgroundMode(boolean enable) {
+                runOnUiThread(() -> {
+                    if (enable) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
+                            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        }
+                        Intent svc = new Intent(MainActivity.this, SyedBackgroundService.class);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(svc);
+                        } else {
+                            startService(svc);
+                        }
+                    } else {
+                        stopService(new Intent(MainActivity.this, SyedBackgroundService.class));
+                    }
+                });
+                return enable ? "Background Mode ON Boss! Ab aap YouTube ya kisi bhi app ke upar Hey Syed bol sakte hain." : "Background Mode OFF Boss.";
+            }
+
+            @JavascriptInterface
             public void startVoice() {
                 runOnUiThread(() -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
@@ -515,6 +536,15 @@ public class MainActivity extends Activity {
             }
         }
         webView.evaluateJavascript("onVoiceError()", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.hasExtra("VOICE_QUERY")) {
+            String q = escapeJs(intent.getStringExtra("VOICE_QUERY"));
+            webView.evaluateJavascript("onVoiceResult('" + q + "')", null);
+        }
     }
 
     @Override
