@@ -504,95 +504,51 @@ Rules:
     toggleSidebar(false);
   });
 
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let webRec = null;
-  let isWebListening = false;
-
-  if (SpeechRec) {
-    webRec = new SpeechRec();
-    webRec.lang = "en-IN";
-    webRec.interimResults = true;
-    webRec.continuous = false;
-
-    webRec.onstart = () => {
-      isWebListening = true;
-      micBtn.classList.add("listening");
-      updateStatus("LISTENING TO BOSS...", true);
-      input.placeholder = "Boliye Boss...";
-    };
-
-    webRec.onresult = (event) => {
-      let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      input.value = transcript;
-      if (event.results[event.results.length - 1].isFinal) {
-        isWebListening = false;
-        micBtn.classList.remove("listening");
-        input.placeholder = "Ask anything or give command Boss...";
-        sendMessage();
-      }
-    };
-
-    webRec.onerror = () => {
-      isWebListening = false;
-      micBtn.classList.remove("listening");
-      // Agar WebView mic block ho toh turant Android native mic fallback chalayein
-      if (window.Android && typeof window.Android.startVoice === "function") {
-        window.Android.startVoice();
-      } else {
-        updateStatus("OMNI-BRAIN READY • BOSS", false);
-      }
-    };
-
-    webRec.onend = () => {
-      isWebListening = false;
-      micBtn.classList.remove("listening");
-      input.placeholder = "Ask anything or give command Boss...";
-      if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-        setTimeout(() => window.Android.setWakeWordMode(true), 1200);
-      }
-    };
-  }
+  let isManualMicListening = false;
 
   micBtn.addEventListener("click", () => {
-    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-      window.Android.setWakeWordMode(false);
+    if (!window.Android || typeof window.Android.startVoice !== "function") return;
+    if (isManualMicListening) {
+      isManualMicListening = false;
+      micBtn.classList.remove("listening");
+      input.placeholder = "Ask anything or give command Boss...";
+      if (window.Android.stopVoice) window.Android.stopVoice();
+      return;
     }
-    if (webRec) {
-      if (isWebListening) {
-        webRec.stop();
-      } else {
-        try { webRec.start(); } catch (e) {
-          if (window.Android && window.Android.startVoice) window.Android.startVoice();
-        }
-      }
-    } else if (window.Android && typeof window.Android.startVoice === "function") {
-      micBtn.classList.add("listening");
-      updateStatus("LISTENING TO BOSS...", true);
-      input.placeholder = "Listening...";
-      setTimeout(() => window.Android.startVoice(), 200);
-    }
+    isManualMicListening = true;
+    input.value = "";
+    micBtn.classList.add("listening");
+    updateStatus("LISTENING TO BOSS...", true);
+    input.placeholder = "Boliye Boss...";
+    window.Android.startVoice();
   });
 
+  window.onVoiceReady = function() {
+    isManualMicListening = true;
+    micBtn.classList.add("listening");
+    input.placeholder = "Sun raha hoon Boss...";
+  };
+
+  // Bolte waqt har word live input box mein dikhega
+  window.onVoicePartial = function(partialText) {
+    input.value = partialText;
+  };
+
   window.onVoiceResult = function(text) {
+    isManualMicListening = false;
     input.value = text;
     micBtn.classList.remove("listening");
     input.placeholder = "Ask anything or give command Boss...";
-    sendMessage();
-    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-      setTimeout(() => window.Android.setWakeWordMode(true), 2000);
-    }
+    setTimeout(() => {
+      sendMessage();
+    }, 250);
   };
 
   window.onVoiceError = function() {
+    isManualMicListening = false;
     micBtn.classList.remove("listening");
     updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled);
     input.placeholder = "Ask anything or give command Boss...";
-    if (wakeEnabled && window.Android && window.Android.setWakeWordMode) {
-      setTimeout(() => window.Android.setWakeWordMode(true), 500);
-    }
   };
 
   sendBtn.addEventListener("click", sendMessage);
