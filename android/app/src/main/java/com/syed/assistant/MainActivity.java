@@ -86,23 +86,27 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public String toggleBackgroundMode(boolean enable) {
-                runOnUiThread(() -> {
-                    if (enable) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
+                if (enable) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
+                        runOnUiThread(() -> {
                             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
                             startActivity(intent);
-                        }
+                        });
+                        return "Pehle Display over other apps allow karein Boss, phir dubara BG button dabayein.";
+                    }
+                    runOnUiThread(() -> {
                         Intent svc = new Intent(MainActivity.this, SyedBackgroundService.class);
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             startForegroundService(svc);
                         } else {
                             startService(svc);
                         }
-                    } else {
-                        stopService(new Intent(MainActivity.this, SyedBackgroundService.class));
-                    }
-                });
-                return enable ? "Background Mode ON Boss! Ab aap YouTube ya kisi bhi app ke upar Hey Syed bol sakte hain." : "Background Mode OFF Boss.";
+                    });
+                    return "Floating S Bubble ON ho gaya hai Boss!";
+                } else {
+                    runOnUiThread(() -> stopService(new Intent(MainActivity.this, SyedBackgroundService.class)));
+                    return "Background Mode OFF Boss.";
+                }
             }
 
             @JavascriptInterface
