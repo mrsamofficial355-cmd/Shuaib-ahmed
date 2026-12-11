@@ -104,6 +104,12 @@ Rules:
       bgToggle.style.background = bgEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
       bgToggle.style.color = bgEnabled ? "#000" : "#00e5ff";
       bgToggle.textContent = bgEnabled ? "🌐 ON" : "🌐 BG";
+      if (bgEnabled && isManualMicListening) {
+        isManualMicListening = false;
+        micBtn.classList.remove("listening");
+        micBtn.style.background = "";
+        micBtn.style.color = "";
+      }
       if (bgEnabled && wakeEnabled) {
         wakeEnabled = false;
         wakeToggle.style.background = "rgba(0,229,255,0.12)";
