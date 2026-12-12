@@ -29,7 +29,6 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
-import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -52,9 +51,8 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private Handler handler = new Handler(Looper.getMainLooper());
-    private boolean isListening = false;
+    private boolean isGoogleListening = false;
     private boolean isSpeakingNow = false;
-    private boolean awaitingCommand = false;
     private static final String CHANNEL_ID = "SYED_BG_CHANNEL";
     private static final String MODEL_FOLDER = "vosk-model-small-hi-0.22";
 
@@ -71,48 +69,38 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(Locale.UK);
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && tts.getVoices() != null) {
-                        Voice selectedMale = null;
-                        for (Voice v : tts.getVoices()) {
-                            String name = v.getName().toLowerCase();
-                            if (v.getLocale() != null && "en".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired()) {
-                                if (name.contains("rjs") || name.contains("gbd") || name.contains("male") || name.contains("iol") || name.contains("tpd")) {
-                                    selectedMale = v;
-                                    if ("GB".equalsIgnoreCase(v.getLocale().getCountry())) break;
-                                }
-                            }
-                        }
-                        if (selectedMale != null) tts.setVoice(selectedMale);
-                    }
-                } catch (Exception ignored) {}
-                tts.setSpeechRate(0.95f);
-                tts.setPitch(0.82f);
+                tts.setLanguage(new Locale("en", "IN"));
+                tts.setSpeechRate(0.96f);
+                tts.setPitch(1.0f);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override
                     public void onStart(String utteranceId) {
                         isSpeakingNow = true;
-                        handler.post(() -> pauseAllListening());
+                        handler.post(() -> pauseWakeWord());
                     }
 
                     @Override
                     public void onDone(String utteranceId) {
                         isSpeakingNow = false;
-                        if (isRunning) handler.postDelayed(() -> resumeAllListening(), 450);
+                        if ("WAKE_PROMPT".equals(utteranceId)) {
+                            handler.postDelayed(() -> startHinglishCommandCapture(), 150);
+                        } else if (isRunning) {
+                            handler.postDelayed(() -> resumeWakeWord(), 350);
+                        }
                     }
 
                     @Override
                     public void onError(String utteranceId) {
                         isSpeakingNow = false;
-                        if (isRunning) handler.postDelayed(() -> resumeAllListening(), 450);
+                        if (isRunning) handler.postDelayed(() -> resumeWakeWord(), 350);
                     }
                 });
             }
         });
 
         setupFloatingBubble();
-        initBackgroundListener();
+        setupGoogleHinglishRecognizer();
+        initWakeWordListener();
     }
 
     private void createNotificationChannel() {
@@ -199,10 +187,9 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                                 Intent backToSyed = new Intent(SyedBackgroundService.this, MainActivity.class);
                                 backToSyed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                                 startActivity(backToSyed);
-                                speak("Vapas aa gaya Boss.");
+                                speak("Vapas aa gaya Boss.", "BG_UTTERANCE");
                             } else {
-                                awaitingCommand = true;
-                                speak("Ji Boss?");
+                                speak("Ji Boss?", "WAKE_PROMPT");
                             }
                             lastTapTime = now;
                         }
@@ -217,7 +204,50 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
         } catch (Exception ignored) {}
     }
 
-    private void initBackgroundListener() {
+    // Google Hinglish SpeechRecognizer for clean Hindi+English command recognition
+    private void setupGoogleHinglishRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) { isGoogleListening = true; }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() { isGoogleListening = false; }
+            @Override public void onError(int error) {
+                isGoogleListening = false;
+                if (isRunning && !isSpeakingNow) resumeWakeWord();
+            }
+            @Override public void onResults(Bundle results) {
+                isGoogleListening = false;
+                ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (list != null && !list.isEmpty()) {
+                    executeCleanCommand(list.get(0));
+                }
+                if (isRunning && !isSpeakingNow) {
+                    handler.postDelayed(() -> resumeWakeWord(), 500);
+                }
+            }
+            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+    }
+
+    private void startHinglishCommandCapture() {
+        if (speechRecognizer == null || isGoogleListening) return;
+        pauseWakeWord();
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+            speechRecognizer.startListening(intent);
+        } catch (Exception e) {
+            resumeWakeWord();
+        }
+    }
+
+    private void initWakeWordListener() {
         File modelDir = new File(getFilesDir(), MODEL_FOLDER);
         if (modelDir.exists() && modelDir.isDirectory()) {
             new Thread(() -> {
@@ -233,166 +263,82 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                     });
                 } catch (Exception e) {
                     usingVosk = false;
-                    handler.post(() -> {
-                        setupFallbackRecognizer();
-                        startListeningLoop();
-                    });
                 }
             }).start();
-        } else {
-            setupFallbackRecognizer();
-            handler.postDelayed(this::startListeningLoop, 800);
         }
     }
 
-    private void pauseAllListening() {
+    private void pauseWakeWord() {
         if (usingVosk && voskSpeechService != null) {
             try { voskSpeechService.setPause(true); } catch (Exception ignored) {}
         }
-        stopListeningNow();
     }
 
-    private void resumeAllListening() {
+    private void resumeWakeWord() {
+        if (isGoogleListening || isSpeakingNow) return;
         if (usingVosk && voskSpeechService != null) {
             try { voskSpeechService.setPause(false); } catch (Exception ignored) {}
-        } else {
-            startListeningLoop();
         }
     }
 
-    // Vosk continuous offline callbacks (works across YouTube, apps, and background without beep loops)
+    private boolean isWakeWordHeard(String text) {
+        String lower = text.toLowerCase(Locale.ROOT).trim();
+        return lower.matches(".*\\b(syed|sayed|said|saied|syad)\\b.*")
+            || lower.contains("सैयद")
+            || lower.contains("सैय्यद")
+            || lower.contains("शायद");
+    }
+
     @Override
     public void onPartialResult(String hypothesis) {
+        if (isGoogleListening || isSpeakingNow) return;
         try {
             String partial = new JSONObject(hypothesis).optString("partial", "").trim();
-            if (!partial.isEmpty() && !awaitingCommand && containsWakeWord(partial)) {
-                awaitingCommand = true;
-                speak("Ji Boss?");
+            if (!partial.isEmpty() && isWakeWordHeard(partial)) {
+                pauseWakeWord();
+                speak("Ji Boss?", "WAKE_PROMPT");
             }
         } catch (Exception ignored) {}
     }
 
     @Override
     public void onResult(String hypothesis) {
+        if (isGoogleListening || isSpeakingNow) return;
         try {
             String text = new JSONObject(hypothesis).optString("text", "").trim();
-            if (!text.isEmpty()) {
-                processGlobalVoiceCommand(text);
+            if (!text.isEmpty() && isWakeWordHeard(text)) {
+                pauseWakeWord();
+                speak("Ji Boss?", "WAKE_PROMPT");
             }
         } catch (Exception ignored) {}
     }
 
-    @Override
-    public void onFinalResult(String hypothesis) {
-        onResult(hypothesis);
-    }
+    @Override public void onFinalResult(String hypothesis) { onResult(hypothesis); }
+    @Override public void onError(Exception e) {}
+    @Override public void onTimeout() {}
 
-    @Override
-    public void onError(Exception e) {
-        if (isRunning && usingVosk && voskSpeechService != null) {
-            handler.postDelayed(() -> {
-                try { voskSpeechService.startListening(SyedBackgroundService.this); } catch (Exception ignored) {}
-            }, 800);
-        }
-    }
-
-    @Override
-    public void onTimeout() {
-        if (isRunning && usingVosk && voskSpeechService != null) {
-            try { voskSpeechService.startListening(SyedBackgroundService.this); } catch (Exception ignored) {}
-        }
-    }
-
-    // Fallback Android SpeechRecognizer if Vosk model not downloaded yet
-    private void setupFallbackRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-        speechRecognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) { isListening = true; }
-            @Override public void onBeginningOfSpeech() {}
-            @Override public void onRmsChanged(float rmsdB) {}
-            @Override public void onBufferReceived(byte[] buffer) {}
-            @Override public void onEndOfSpeech() { isListening = false; }
-            @Override public void onError(int error) {
-                isListening = false;
-                if (isRunning && !isSpeakingNow && !usingVosk) {
-                    handler.postDelayed(() -> startListeningLoop(), 800);
-                }
-            }
-            @Override public void onResults(Bundle results) {
-                isListening = false;
-                if (isSpeakingNow) return;
-                ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (list != null && !list.isEmpty()) {
-                    processGlobalVoiceCommand(list.get(0));
-                }
-                if (isRunning && !isSpeakingNow && !usingVosk) {
-                    handler.postDelayed(() -> startListeningLoop(), 700);
-                }
-            }
-            @Override public void onPartialResults(Bundle partialResults) {}
-            @Override public void onEvent(int eventType, Bundle params) {}
-        });
-    }
-
-    private void stopListeningNow() {
-        try {
-            if (speechRecognizer != null) {
-                speechRecognizer.cancel();
-                isListening = false;
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void startListeningLoop() {
-        if (usingVosk || !isRunning || speechRecognizer == null || isListening || isSpeakingNow) return;
-        try {
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-            speechRecognizer.startListening(intent);
-        } catch (Exception ignored) {}
-    }
-
-    private void speak(String msg) {
+    private void speak(String msg, String utteranceId) {
         try {
             if (tts != null) {
                 isSpeakingNow = true;
-                pauseAllListening();
-                tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "BG_UTTERANCE");
+                pauseWakeWord();
+                tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
             }
         } catch (Exception ignored) {}
     }
 
-    private boolean containsWakeWord(String lower) {
-        return lower.matches(".*\\b(syed|sayed|said|saied|syad)\\b.*") || lower.contains("सैयद");
-    }
-
-    private void processGlobalVoiceCommand(String raw) {
-        String lower = raw.toLowerCase(Locale.ROOT).trim();
-        if (lower.equals("ji boss") || lower.contains("vapas aa gaya") || lower.contains("bubble on")) return;
-
-        boolean hasWakeWord = containsWakeWord(lower);
-        if (!hasWakeWord && !awaitingCommand) return;
-
-        String cmd = lower
-            .replaceAll("^(hey|hi|hii|ok|okay|hello|ji)\\s*(syed|sayed|said|saied|syad|सैयद)[,\\s]*", "")
-            .replaceAll("^(syed|sayed|said|saied|syad|सैयद)[,\\s]*", "")
+    private void executeCleanCommand(String raw) {
+        String cmd = raw.toLowerCase(Locale.ROOT)
+            .replaceAll("^(hey|hi|ok|okay|hello|ji)?\\s*(syed|sayed|said|saied|syad|सैयद)[,\\s]*", "")
             .trim();
+        if (cmd.isEmpty()) return;
 
-        if (cmd.isEmpty()) {
-            awaitingCommand = true;
-            speak("Ji Boss?");
-            return;
-        }
-        awaitingCommand = false;
-
-        // 1. Instant Screen Lock ("Syed mobile lock kardo")
-        if ((cmd.contains("lock") && (cmd.contains("mobile") || cmd.contains("phone") || cmd.contains("screen") || cmd.contains("kar"))) || cmd.equals("lock")) {
+        // 1. Instant Screen Lock
+        if (cmd.contains("lock") || cmd.contains("लॉक")) {
             if (SyedAccessibilityService.lockDeviceNow()) {
                 return;
             } else {
-                speak("Boss, Accessibility mein SYED on kar dein, phir 1 second mein phone lock hoga.");
+                speak("Boss, Accessibility mein SYED on kar dein, phir 1 second mein phone lock hoga.", "BG_UTTERANCE");
                 Intent accIntent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
                 accIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(accIntent);
@@ -400,12 +346,12 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
             }
         }
 
-        // 2. Gallery Latest Photo -> WhatsApp Auto-Send ("gallery ki pehli photo whatsapp mein [name] ko send kardo")
-        if ((cmd.contains("photo") || cmd.contains("image") || cmd.contains("pic") || cmd.contains("gallery"))
-            && (cmd.contains("whatsapp") || cmd.contains("send") || cmd.contains("bhej"))) {
+        // 2. Gallery Latest Photo -> WhatsApp Auto-Send
+        if ((cmd.contains("photo") || cmd.contains("image") || cmd.contains("pic") || cmd.contains("gallery") || cmd.contains("फोटो"))
+            && (cmd.contains("whatsapp") || cmd.contains("send") || cmd.contains("bhej") || cmd.contains("व्हाट्सएप"))) {
             String contactQuery = extractContactNameFromPhotoCmd(cmd);
             if (contactQuery.isEmpty()) {
-                speak("Boss, kis insaan ko photo bhejni hai naam batayein.");
+                speak("Boss, kis insaan ko photo bhejni hai naam batayein.", "BG_UTTERANCE");
                 return;
             }
             sendLatestGalleryPhotoToWhatsApp(contactQuery);
@@ -423,7 +369,7 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                 Intent backToSyed = new Intent(this, MainActivity.class);
                 backToSyed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 startActivity(backToSyed);
-                speak("Wapas aa gaya Boss.");
+                speak("Vapas aa gaya Boss.", "BG_UTTERANCE");
             }, 350);
             return;
         }
@@ -434,7 +380,7 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                 CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
                 boolean turnOn = cmd.contains("on") || cmd.contains("chalu");
                 cm.setTorchMode(cm.getCameraIdList()[0], turnOn);
-                speak(turnOn ? "Flashlight on Boss." : "Flashlight off Boss.");
+                speak(turnOn ? "Flashlight on Boss." : "Flashlight off Boss.", "BG_UTTERANCE");
             } catch (Exception ignored) {}
             return;
         }
@@ -447,9 +393,9 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                 Intent call = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + num));
                 call.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(call);
-                speak("Calling " + target + " Boss.");
+                speak("Calling " + target + " Boss.", "BG_UTTERANCE");
             } else {
-                speak(target + " ka number nahi mila Boss.");
+                speak(target + " ka number nahi mila Boss.", "BG_UTTERANCE");
             }
             return;
         }
@@ -466,12 +412,12 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
                     if (launch != null) {
                         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(launch);
-                        speak("Opening " + appName + " Boss.");
+                        speak("Opening " + appName + " Boss.", "BG_UTTERANCE");
                         return;
                     }
                 }
             }
-            speak(appName + " nahi mila Boss.");
+            speak(appName + " nahi mila Boss.", "BG_UTTERANCE");
             return;
         }
 
@@ -483,7 +429,7 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
     }
 
     private String extractContactNameFromPhotoCmd(String cmd) {
-        String cleaned = cmd
+        return cmd
             .replaceAll("gallery\\s*(may|mein|me|ki|ka)?", " ")
             .replaceAll("(jo\\s*)?(pehli|first|latest|last|nayi)\\s*(photo|image|pic)\\s*(hai|ko)?", " ")
             .replaceAll("(usko|isko|use|ise)?\\s*whatsapp\\s*(may|mein|me|par|pe)?", " ")
@@ -491,7 +437,6 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
             .replaceAll("(send|bhej)\\s*(kardo|kar\\s*do|de|do)?", " ")
             .replaceAll("\\s+", " ")
             .trim();
-        return cleaned;
     }
 
     private Uri getLatestGalleryImageUri() {
@@ -513,12 +458,12 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
     private void sendLatestGalleryPhotoToWhatsApp(String contactQuery) {
         Uri latestPhoto = getLatestGalleryImageUri();
         if (latestPhoto == null) {
-            speak("Boss, gallery mein koi photo nahi mili.");
+            speak("Boss, gallery mein koi photo nahi mili.", "BG_UTTERANCE");
             return;
         }
         String rawNum = findContactNumber(contactQuery);
         if (rawNum == null) {
-            speak("Boss, " + contactQuery + " ka number contacts mein nahi mila.");
+            speak("Boss, " + contactQuery + " ka number contacts mein nahi mila.", "BG_UTTERANCE");
             return;
         }
         String digits = rawNum.replaceAll("[^0-9]", "");
@@ -534,9 +479,9 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
 
             SyedAccessibilityService.armWhatsAppAutoSend();
             startActivity(waIntent);
-            speak("Photo " + contactQuery + " ko WhatsApp par bhej raha hoon Boss.");
+            speak("Photo " + contactQuery + " ko WhatsApp par bhej raha hoon Boss.", "BG_UTTERANCE");
         } catch (Exception e) {
-            speak("Boss, WhatsApp open nahi ho paya.");
+            speak("Boss, WhatsApp open nahi ho paya.", "BG_UTTERANCE");
         }
     }
 
@@ -558,6 +503,12 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "ACTION_SEND_LATEST_PHOTO".equals(intent.getAction())) {
+            String contact = intent.getStringExtra("CONTACT_NAME");
+            if (contact != null && !contact.trim().isEmpty()) {
+                sendLatestGalleryPhotoToWhatsApp(contact.trim());
+            }
+        }
         return START_NOT_STICKY;
     }
 
@@ -565,7 +516,6 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
     public void onDestroy() {
         super.onDestroy();
         isRunning = false;
-        stopListeningNow();
         try {
             if (voskSpeechService != null) {
                 voskSpeechService.stop();

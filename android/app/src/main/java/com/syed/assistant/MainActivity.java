@@ -382,30 +382,31 @@ public class MainActivity extends Activity implements RecognitionListener {
         initOfflineVoskModel(false);
     }
 
+    
+    @android.webkit.JavascriptInterface
+    public boolean lockPhoneNow() {
+        return SyedAccessibilityService.lockDeviceNow();
+    }
+
+    @android.webkit.JavascriptInterface
+    public void sendLatestPhotoWhatsApp(String contactName) {
+        Intent i = new Intent(this, SyedBackgroundService.class);
+        i.setAction("ACTION_SEND_LATEST_PHOTO");
+        i.putExtra("CONTACT_NAME", contactName);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(i);
+        } else {
+            startService(i);
+        }
+    }
+
     private void initCleanTts() {
         try {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS) {
-                    tts.setLanguage(Locale.UK);
-                    try {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP && tts.getVoices() != null) {
-                            android.speech.tts.Voice selectedMale = null;
-                            for (android.speech.tts.Voice v : tts.getVoices()) {
-                                String name = v.getName().toLowerCase();
-                                if (v.getLocale() != null && "en".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired()) {
-                                    if (name.contains("rjs") || name.contains("gbd") || name.contains("male") || name.contains("iol") || name.contains("tpd")) {
-                                        selectedMale = v;
-                                        if ("GB".equalsIgnoreCase(v.getLocale().getCountry())) break;
-                                    }
-                                }
-                            }
-                            if (selectedMale != null) {
-                                tts.setVoice(selectedMale);
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                    tts.setSpeechRate(0.95f);
-                    tts.setPitch(0.82f);
+                    tts.setLanguage(new Locale("en", "IN"));
+                    tts.setSpeechRate(0.96f);
+                    tts.setPitch(1.0f);
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override
                         public void onStart(String utteranceId) {
