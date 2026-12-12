@@ -465,18 +465,8 @@ Rules:
     }
   }
 
-  // SINGLE CLEAN OMNI-BRAIN (Creator Identity + Groq + Gemini + Source Tag)
-  let lastAnswerSource = "⚡ Groq";
-
+  // DUAL-BRAIN FUSION: Groq + Gemini dono se ek saath lekar best answer banayega
   async function askOmniBrain(historyMsgs, latestText) {
-    const q = (latestText || "").trim();
-
-    // 1. Creator / Identity check (Never go to Wikipedia)
-    if (/(kisne banaya|who made you|who is make you|who created you|tera malik|tumhara malik|creator|developer)/i.test(q)) {
-      lastAnswerSource = "🧠 SYED Core";
-      return "Mujhe mere Boss Syed Shoaib Ahmed ne design aur develop kiya hai. Main aapka personal AI assistant SYED hoon!";
-    }
-
     const hasGroq = !!(GROQ_API_KEY || "").trim();
     const hasGemini = !!(GEMINI_API_KEY || "").trim();
     let errors = [];
@@ -494,13 +484,13 @@ Rules:
         try {
           const fusionMsgs = [{
             role: "user",
-            content: `Question: "${q}"
+            content: `Question: "${latestText}"
 
 Answer 1: ${gText}
 
 Answer 2: ${gemText}
 
-Combine the best, most accurate points from both into ONE short, natural response (do not mention Answer 1 or Answer 2).`
+Combine the best, most accurate facts from both into ONE short, natural answer (do not mention Answer 1 or Answer 2).`
           }];
           return await askGroqBrain(fusionMsgs);
         } catch (e) {
