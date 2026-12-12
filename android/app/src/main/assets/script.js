@@ -62,7 +62,7 @@ Rules:
 
   function speakReply(text) {
     if (!voiceEnabled) return;
-    const cleanText = text.replace(/[*#_`]/g, "");
+    const cleanText = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}*#_`]/gu, "").replace(/\s+/g, " ").trim();
     isSpeaking = true;
     if (window.Android && window.Android.pauseMicForSpeech) {
       window.Android.pauseMicForSpeech(true);

@@ -386,9 +386,26 @@ public class MainActivity extends Activity implements RecognitionListener {
         try {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS) {
-                    tts.setLanguage(new Locale("en", "IN"));
-                    tts.setSpeechRate(0.92f);
-                    tts.setPitch(0.95f);
+                    tts.setLanguage(Locale.UK);
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP && tts.getVoices() != null) {
+                            android.speech.tts.Voice selectedMale = null;
+                            for (android.speech.tts.Voice v : tts.getVoices()) {
+                                String name = v.getName().toLowerCase();
+                                if (v.getLocale() != null && "en".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired()) {
+                                    if (name.contains("rjs") || name.contains("gbd") || name.contains("male") || name.contains("iol") || name.contains("tpd")) {
+                                        selectedMale = v;
+                                        if ("GB".equalsIgnoreCase(v.getLocale().getCountry())) break;
+                                    }
+                                }
+                            }
+                            if (selectedMale != null) {
+                                tts.setVoice(selectedMale);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    tts.setSpeechRate(0.95f);
+                    tts.setPitch(0.82f);
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override
                         public void onStart(String utteranceId) {
