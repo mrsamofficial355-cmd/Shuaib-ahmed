@@ -31,6 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let wakeEnabled = false;
   let awaitingWakeCommand = false;
   let isSpeaking = false;
+  let lastAnswerSource = "⚡ Groq";
 
   const OMNI_SYSTEM_PROMPT = `You are SYED, an all-knowing, ultra-intelligent personal AI super-brain (inspired by J.A.R.V.I.S.).
 You have deep, authoritative mastery across EVERY domain:
@@ -466,21 +467,60 @@ Rules:
 
   // DUAL-BRAIN FUSION: Groq + Gemini dono se ek saath lekar best answer banayega
   async function askOmniBrain(historyMsgs, latestText) {
+    const hasGroq = !!(GROQ_API_KEY || "").trim();
+    const hasGemini = !!(GEMINI_API_KEY || "").trim();
     let errors = [];
-    if ((GROQ_API_KEY || "").trim()) {
+
+    if (hasGroq && hasGemini) {
+      const [groqRes, geminiRes] = await Promise.allSettled([
+        askGroqBrain(historyMsgs),
+        askGeminiBrain(historyMsgs)
+      ]);
+      const gText = groqRes.status === "fulfilled" ? groqRes.value : "";
+      const gemText = geminiRes.status === "fulfilled" ? geminiRes.value : "";
+
+      if (gText && gemText) {
+        lastAnswerSource = "⚡ Groq + ✨ Gemini";
+        try {
+          const fusionMsgs = [{
+            role: "user",
+            content: `Question: "${latestText}"
+
+Answer 1: ${gText}
+
+Answer 2: ${gemText}
+
+Combine the best, most accurate facts from both into ONE short, natural answer (do not mention Answer 1 or Answer 2).`
+          }];
+          return await askGroqBrain(fusionMsgs);
+        } catch (e) {
+          lastAnswerSource = "✨ Gemini";
+          return gemText;
+        }
+      }
+      if (gText) { lastAnswerSource = "⚡ Groq"; return gText; }
+      if (gemText) { lastAnswerSource = "✨ Gemini"; return gemText; }
+      if (groqRes.reason) errors.push("Groq: " + groqRes.reason.message);
+      if (geminiRes.reason) errors.push("Gemini: " + geminiRes.reason.message);
+    } else if (hasGroq) {
       try {
-        return await askGroqBrain(historyMsgs);
+        const res = await askGroqBrain(historyMsgs);
+        lastAnswerSource = "⚡ Groq";
+        return res;
       } catch (e) {
         errors.push("Groq: " + e.message);
       }
-    }
-    if ((GEMINI_API_KEY || "").trim()) {
+    } else if (hasGemini) {
       try {
-        return await askGeminiBrain(historyMsgs);
+        const res = await askGeminiBrain(historyMsgs);
+        lastAnswerSource = "✨ Gemini";
+        return res;
       } catch (e) {
         errors.push("Gemini: " + e.message);
       }
     }
+
+    lastAnswerSource = "⚠️ System";
     if (errors.length > 0) {
       return "Boss, API error aa raha hai (" + errors.join(" | ") + "). Upar '⚡ Groq ✓' par tap karke valid API key check karein!";
     }
