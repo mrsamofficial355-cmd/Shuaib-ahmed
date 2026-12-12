@@ -466,45 +466,25 @@ Rules:
 
   // DUAL-BRAIN FUSION: Groq + Gemini dono se ek saath lekar best answer banayega
   async function askOmniBrain(historyMsgs, latestText) {
-    const hasGroq = !!(GROQ_API_KEY || "").trim();
-    const hasGemini = !!(GEMINI_API_KEY || "").trim();
-
-    if (hasGroq && hasGemini) {
-      const [groqRes, geminiRes] = await Promise.allSettled([
-        askGroqBrain(historyMsgs),
-        askGeminiBrain(historyMsgs)
-      ]);
-
-      const gText = groqRes.status === "fulfilled" ? groqRes.value : "";
-      const gemText = geminiRes.status === "fulfilled" ? geminiRes.value : "";
-
-      if (gText && gemText) {
-        // Dono ke answers ko combine/verify karke ek clean final answer banayein
-        try {
-          const fusionMsgs = [{
-            role: "user",
-            content: `User Question: "${latestText}"
-
-Answer 1 (Groq): ${gText}
-
-Answer 2 (Gemini): ${gemText}
-
-Combine the best, most accurate points from both into ONE clear, concise, natural response for the user (do not mention Answer 1 or Answer 2).`
-          }];
-          return await askGroqBrain(fusionMsgs, OMNI_SYSTEM_PROMPT);
-        } catch (e) {
-          return gemText;
-        }
+    let errors = [];
+    if ((GROQ_API_KEY || "").trim()) {
+      try {
+        return await askGroqBrain(historyMsgs);
+      } catch (e) {
+        errors.push("Groq: " + e.message);
       }
-      if (gText) return gText;
-      if (gemText) return gemText;
-    } else if (hasGroq) {
-      try { return await askGroqBrain(historyMsgs); } catch (e) {}
-    } else if (hasGemini) {
-      try { return await askGeminiBrain(historyMsgs); } catch (e) {}
     }
-
-    return await askFreeKnowledgeEngine(latestText);
+    if ((GEMINI_API_KEY || "").trim()) {
+      try {
+        return await askGeminiBrain(historyMsgs);
+      } catch (e) {
+        errors.push("Gemini: " + e.message);
+      }
+    }
+    if (errors.length > 0) {
+      return "Boss, API error aa raha hai (" + errors.join(" | ") + "). Upar '⚡ Groq ✓' par tap karke valid API key check karein!";
+    }
+    return "Boss, intelligent answers ke liye upar '⚡ Groq ✓' par tap karke apni Groq ya Gemini API key lagayein!";
   }
 
   // BRAIN 3: Free Zero-Key Live Knowledge Search (Wikipedia Summary API)
