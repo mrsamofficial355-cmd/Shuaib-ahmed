@@ -59,22 +59,7 @@ Rules:
     if (arcCore) arcCore.classList.toggle("active", active);
   }
 
-  let speakResumeTimer = null;
   function speakReply(text) {
-    if (!text) return;
-    isSyedSpeaking = true;
-    if (speakResumeTimer) clearTimeout(speakResumeTimer);
-    if (window.Android && window.Android.pauseMicForSpeech) {
-      window.Android.pauseMicForSpeech(true);
-    }
-    const cleanSpoken = text.replace(/[*#_`~>]/g, "").trim();
-    const estimatedMs = Math.min(18000, Math.max(2200, cleanSpoken.length * 68));
-    speakResumeTimer = setTimeout(() => {
-      isSyedSpeaking = false;
-      if (window.Android && window.Android.pauseMicForSpeech) {
-        window.Android.pauseMicForSpeech(false);
-      }
-    }, estimatedMs);
     if (!voiceEnabled) return;
     const cleanText = text.replace(/[*#_`]/g, "");
     isSpeaking = true;
@@ -658,20 +643,7 @@ Combine the best, most accurate points from both into ONE clear, concise, natura
     }
   };
 
-  let lastVoiceText = "";
-  let lastVoiceTime = 0;
-  let isSyedSpeaking = false;
-
   window.onVoiceResult = function(text) {
-    if (isSyedSpeaking) return;
-    const clean = (text || "").trim();
-    if (!clean) return;
-    const now = Date.now();
-    if (clean.toLowerCase() === lastVoiceText.toLowerCase() && (now - lastVoiceTime) < 3500) {
-      return;
-    }
-    lastVoiceText = clean;
-    lastVoiceTime = now;
     input.value = text;
     // Mic ko OFF nahi karenge — sirf message bhej kar mic ko ON hi rakhenge!
     setTimeout(() => {
@@ -694,53 +666,4 @@ Combine the best, most accurate points from both into ONE clear, concise, natura
 
   renderSidebar();
   renderChat();
-
-  
-
-
-  // Safe Wake hide (no DOM null crash) + clean BG voice trigger
-  (function setupSafeBgMode() {
-    const wakeEl = document.getElementById("wakeToggle");
-    if (wakeEl) wakeEl.style.display = "none";
-
-    const bgEl = document.getElementById("bgToggle");
-    if (bgEl && !bgEl.dataset.safeBgBound) {
-      bgEl.dataset.safeBgBound = "1";
-      bgEl.addEventListener("click", () => {
-        setTimeout(() => {
-          const isBgOn = bgEl.textContent.includes("ON");
-          const mBtn = document.getElementById("micBtn");
-          if (isBgOn && mBtn && !mBtn.classList.contains("listening")) {
-            mBtn.click();
-          } else if (!isBgOn && mBtn && mBtn.classList.contains("listening")) {
-            mBtn.click();
-          }
-        }, 300);
-      });
-    }
-  })();
-
-
-  // Safe Wake hide (no DOM null crash) + clean BG voice trigger
-  (function setupSafeBgMode() {
-    const wakeEl = document.getElementById("wakeToggle");
-    if (wakeEl) wakeEl.style.display = "none";
-
-    const bgEl = document.getElementById("bgToggle");
-    if (bgEl && !bgEl.dataset.safeBgBound) {
-      bgEl.dataset.safeBgBound = "1";
-      bgEl.addEventListener("click", () => {
-        setTimeout(() => {
-          const isBgOn = bgEl.textContent.includes("ON");
-          const mBtn = document.getElementById("micBtn");
-          if (isBgOn && mBtn && !mBtn.classList.contains("listening")) {
-            mBtn.click();
-          } else if (!isBgOn && mBtn && mBtn.classList.contains("listening")) {
-            mBtn.click();
-          }
-        }, 300);
-      });
-    }
-  })();
-
 });
