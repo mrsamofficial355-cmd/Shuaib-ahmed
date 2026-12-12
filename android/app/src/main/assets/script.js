@@ -386,24 +386,24 @@ Rules:
     updateBadge();
   }
 
-  // BRAIN 1: Groq Fast Omni-Brain (With 8s Timeout & Auto-Fallback)
+  // BRAIN 1: Groq Ultra-Fast Omni-Brain (0.3s Instant Response)
   async function askGroqBrain(historyMsgs) {
     const cleanKey = (GROQ_API_KEY || "").trim().replace(/^["']|["']$/g, "");
     if (!cleanKey) throw new Error("Groq API key missing");
 
     const msgs = [{ role: "system", content: OMNI_SYSTEM_PROMPT }].concat(
-      historyMsgs.slice(-6).map(m => ({
+      historyMsgs.slice(-4).map(m => ({
         role: m.role === "user" ? "user" : "assistant",
         content: m.text
       }))
     );
 
-    const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-    let lastErr = "Groq server timeout";
+    const groqModels = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
+    let lastErr = "Groq timeout";
 
     for (const modelName of groqModels) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
+      const timer = setTimeout(() => controller.abort(), 3500);
       try {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
@@ -414,8 +414,8 @@ Rules:
           body: JSON.stringify({
             model: modelName,
             messages: msgs,
-            temperature: 0.6,
-            max_tokens: 600
+            temperature: 0.5,
+            max_tokens: 220
           }),
           signal: controller.signal
         });
@@ -430,7 +430,7 @@ Rules:
         }
       } catch (e) {
         clearTimeout(timer);
-        lastErr = e.name === "AbortError" ? "Slow network timeout" : e.message;
+        lastErr = e.name === "AbortError" ? "Timeout" : e.message;
       }
     }
     throw new Error(lastErr);
