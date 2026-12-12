@@ -386,32 +386,54 @@ Rules:
     updateBadge();
   }
 
-  // BRAIN 1: Groq Llama 3.3 70B (0.4s Super-Fast Omni-Brain)
+  // BRAIN 1: Groq Fast Omni-Brain (With 8s Timeout & Auto-Fallback)
   async function askGroqBrain(historyMsgs) {
-    if (!GROQ_API_KEY) throw new Error("No Groq Key");
+    const cleanKey = (GROQ_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+    if (!cleanKey) throw new Error("Groq API key missing");
+
     const msgs = [{ role: "system", content: OMNI_SYSTEM_PROMPT }].concat(
-      historyMsgs.slice(-10).map(m => ({
+      historyMsgs.slice(-6).map(m => ({
         role: m.role === "user" ? "user" : "assistant",
         content: m.text
       }))
     );
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${GROQ_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: msgs,
-        temperature: 0.6
-      })
-    });
-    const data = await res.json();
-    if (data?.choices?.[0]?.message?.content) {
-      return data.choices[0].message.content;
+
+    const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+    let lastErr = "Groq server timeout";
+
+    for (const modelName of groqModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + cleanKey
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: msgs,
+            temperature: 0.6,
+            max_tokens: 600
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        const data = await res.json();
+        if (data?.choices?.[0]?.message?.content) {
+          return data.choices[0].message.content.trim();
+        }
+        if (data?.error?.message) {
+          lastErr = data.error.message;
+          if (lastErr.toLowerCase().includes("invalid api key")) break;
+        }
+      } catch (e) {
+        clearTimeout(timer);
+        lastErr = e.name === "AbortError" ? "Slow network timeout" : e.message;
+      }
     }
-    throw new Error(data?.error?.message || "Groq busy");
+    throw new Error(lastErr);
   }
 
   // BRAIN 2: Gemini Auto-Discovery Brain
