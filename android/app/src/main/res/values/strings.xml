@@ -1,4 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SYED</string>
-    <string name="accessibility_description">SAM phone control service</string>
+    <string name="accessibility_service_desc">Enables SYED system-wide screen lock and automated WhatsApp media sending.</string>
 </resources>
