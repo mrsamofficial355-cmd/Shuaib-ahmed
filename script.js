@@ -415,7 +415,7 @@ Rules:
           "Authorization": "Bearer " + cleanKey
         },
         body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
+          model: "openai/gpt-oss-120b",
           messages: msgs,
           temperature: 0.5,
           max_tokens: 240
@@ -448,7 +448,7 @@ Rules:
     const timer = setTimeout(() => controller.abort(), 4500);
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(cleanKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(cleanKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
