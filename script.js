@@ -112,9 +112,9 @@ Rules:
       }
       if (bgEnabled && wakeEnabled) {
         wakeEnabled = false;
-        wakeToggle.style.background = "rgba(0,229,255,0.12)";
-        wakeToggle.style.color = "#00e5ff";
-        wakeToggle.textContent = "👂 Wake";
+        if (wakeToggle) wakeToggle.style.background = "rgba(0,229,255,0.12)";
+        if (wakeToggle) wakeToggle.style.color = "#00e5ff";
+        if (wakeToggle) wakeToggle.textContent = "👂 Wake";
         if (window.Android && window.Android.setWakeWordMode) window.Android.setWakeWordMode(false);
       }
       if (window.Android && window.Android.toggleBackgroundMode) {
@@ -125,11 +125,11 @@ Rules:
     });
   }
 
-  wakeToggle.addEventListener("click", () => {
+  if (wakeToggle) wakeToggle.addEventListener("click", () => {
     wakeEnabled = !wakeEnabled;
-    wakeToggle.style.background = wakeEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
-    wakeToggle.style.color = wakeEnabled ? "#000" : "#00e5ff";
-    wakeToggle.textContent = wakeEnabled ? "👂 ON" : "👂 Wake";
+    if (wakeToggle) wakeToggle.style.background = wakeEnabled ? "#00e5ff" : "rgba(0,229,255,0.12)";
+    if (wakeToggle) wakeToggle.style.color = wakeEnabled ? "#000" : "#00e5ff";
+    if (wakeToggle) wakeToggle.textContent = wakeEnabled ? "👂 ON" : "👂 Wake";
     updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN ONLINE • READY BOSS", wakeEnabled);
     if (window.Android && typeof window.Android.setWakeWordMode === "function") {
       window.Android.setWakeWordMode(wakeEnabled);
