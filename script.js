@@ -381,6 +381,12 @@ Rules:
       const div = document.createElement("div");
       div.className = m.role === "user" ? "user" : "ai-msg";
       div.textContent = m.text;
+      if (m.role !== "user" && m.source) {
+        const sTag = document.createElement("div");
+        sTag.style.cssText = "font-size:10px;color:#64748b;margin-top:6px;text-align:right;letter-spacing:0.3px;";
+        sTag.textContent = "Source: " + m.source;
+        div.appendChild(sTag);
+      }
       messages.appendChild(div);
     });
     messages.scrollTop = messages.scrollHeight;
@@ -593,7 +599,7 @@ Combine the best, most accurate facts from both into ONE short, natural answer (
 
     try {
       const reply = await askOmniBrain(session.msgs, text);
-      session.msgs.push({ role: "ai", text: reply });
+      session.msgs.push({ role: "ai", text: reply, source: typeof lastAnswerSource !== "undefined" ? lastAnswerSource : "" });
       speakReply(reply);
     } catch (err) {
       session.msgs.push({ role: "ai", text: "Boss, is sawal ke deep analysis ke liye upar '🧠 Brain' par tap karke apni free Groq API Key (gsk_...) laga dein!" });
