@@ -467,6 +467,10 @@ Rules:
 
   // DUAL-BRAIN FUSION: Groq + Gemini dono se ek saath lekar best answer banayega
   async function askOmniBrain(historyMsgs, latestText) {
+    if (/(kisne banaya|who made you|who is make you|who created you|tera malik|tumhara malik|creator|developer)/i.test(latestText || "")) {
+      lastAnswerSource = "🧠 SYED Core";
+      return "Mujhe mere Boss Syed Shoaib Ahmed ne design aur develop kiya hai. Main aapka personal AI assistant SYED hoon!";
+    }
     const hasGroq = !!(GROQ_API_KEY || "").trim();
     const hasGemini = !!(GEMINI_API_KEY || "").trim();
     let errors = [];
@@ -544,18 +548,7 @@ Combine the best, most accurate facts from both into ONE short, natural answer (
     throw new Error("No info found");
   }
 
-  async function askOmniBrain(historyMsgs, latestText) {
-    // 1. Try Groq (Fastest, deepest)
-    if (GROQ_API_KEY) {
-      try { return await askGroqBrain(historyMsgs); } catch (e) {}
-    }
-    // 2. Try Gemini
-    if (GEMINI_API_KEY) {
-      try { return await askGeminiBrain(historyMsgs); } catch (e) {}
-    }
-    // 3. Fallback to Free Knowledge Engine (No API key required!)
-    return await askFreeKnowledgeEngine(latestText);
-  }
+  
 
   async function sendMessage() {
     const text = input.value.trim();
