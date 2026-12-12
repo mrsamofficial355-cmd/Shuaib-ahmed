@@ -386,94 +386,125 @@ Rules:
     updateBadge();
   }
 
-  // BRAIN 1: Groq Ultra-Fast Omni-Brain (0.3s Instant Response)
-  async function askGroqBrain(historyMsgs) {
+  // BRAIN 1: Groq Ultra-Fast Engine (Parallel Ready)
+  async function askGroqBrain(historyMsgs, customPrompt) {
     const cleanKey = (GROQ_API_KEY || "").trim().replace(/^["']|["']$/g, "");
     if (!cleanKey) throw new Error("Groq API key missing");
 
-    const msgs = [{ role: "system", content: OMNI_SYSTEM_PROMPT }].concat(
+    const msgs = [{ role: "system", content: customPrompt || OMNI_SYSTEM_PROMPT }].concat(
       historyMsgs.slice(-4).map(m => ({
         role: m.role === "user" ? "user" : "assistant",
         content: m.text
       }))
     );
 
-    const groqModels = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
-    let lastErr = "Groq timeout";
-
-    for (const modelName of groqModels) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      try {
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + cleanKey
-          },
-          body: JSON.stringify({
-            model: modelName,
-            messages: msgs,
-            temperature: 0.5,
-            max_tokens: 220
-          }),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        const data = await res.json();
-        if (data?.choices?.[0]?.message?.content) {
-          return data.choices[0].message.content.trim();
-        }
-        if (data?.error?.message) {
-          lastErr = data.error.message;
-          if (lastErr.toLowerCase().includes("invalid api key")) break;
-        }
-      } catch (e) {
-        clearTimeout(timer);
-        lastErr = e.name === "AbortError" ? "Timeout" : e.message;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cleanKey
+        },
+        body: JSON.stringify({
+          model: "llama-3.1-8b-instant",
+          messages: msgs,
+          temperature: 0.5,
+          max_tokens: 240
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const data = await res.json();
+      if (data?.choices?.[0]?.message?.content) {
+        return data.choices[0].message.content.trim();
       }
+      throw new Error(data?.error?.message || "Groq busy");
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
     }
-    throw new Error(lastErr);
   }
 
-  // BRAIN 2: Gemini Auto-Discovery Brain
+  // BRAIN 2: Gemini Flash Engine (Parallel Ready)
   async function askGeminiBrain(historyMsgs) {
-    if (!GEMINI_API_KEY) throw new Error("No Gemini Key");
-    let models = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
-    try {
-      const mRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
-      const mData = await mRes.json();
-      if (mData.models) {
-        const discovered = mData.models
-          .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"))
-          .map(m => m.name.replace("models/", ""))
-          .filter(n => n.includes("gemini") && n.includes("flash") && !n.includes("image") && !n.includes("audio"));
-        if (discovered.length > 0) models = discovered;
-      }
-    } catch (e) {}
+    const cleanKey = (GEMINI_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+    if (!cleanKey) throw new Error("Gemini API key missing");
 
-    const contents = historyMsgs.slice(-10).map(m => ({
+    const contents = historyMsgs.slice(-4).map(m => ({
       role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.text }]
     }));
 
-    for (const model of models.slice(0, 4)) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(cleanKey)}`,
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: OMNI_SYSTEM_PROMPT }] },
-            contents: contents
-          })
-        });
-        const data = await res.json();
-        if (data?.candidates?.[0]?.content?.parts?.[0]?.text) {
-          return data.candidates[0].content.parts[0].text;
+            contents: contents,
+            generationConfig: { temperature: 0.5, maxOutputTokens: 240 }
+          }),
+          signal: controller.signal
         }
-      } catch (e) {}
+      );
+      clearTimeout(timer);
+      const data = await res.json();
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (reply) return reply.trim();
+      throw new Error(data?.error?.message || "Gemini busy");
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
     }
-    throw new Error("Gemini busy");
+  }
+
+  // DUAL-BRAIN FUSION: Groq + Gemini dono se ek saath lekar best answer banayega
+  async function askOmniBrain(historyMsgs, latestText) {
+    const hasGroq = !!(GROQ_API_KEY || "").trim();
+    const hasGemini = !!(GEMINI_API_KEY || "").trim();
+
+    if (hasGroq && hasGemini) {
+      const [groqRes, geminiRes] = await Promise.allSettled([
+        askGroqBrain(historyMsgs),
+        askGeminiBrain(historyMsgs)
+      ]);
+
+      const gText = groqRes.status === "fulfilled" ? groqRes.value : "";
+      const gemText = geminiRes.status === "fulfilled" ? geminiRes.value : "";
+
+      if (gText && gemText) {
+        // Dono ke answers ko combine/verify karke ek clean final answer banayein
+        try {
+          const fusionMsgs = [{
+            role: "user",
+            content: `User Question: "${latestText}"
+
+Answer 1 (Groq): ${gText}
+
+Answer 2 (Gemini): ${gemText}
+
+Combine the best, most accurate points from both into ONE clear, concise, natural response for the user (do not mention Answer 1 or Answer 2).`
+          }];
+          return await askGroqBrain(fusionMsgs, OMNI_SYSTEM_PROMPT);
+        } catch (e) {
+          return gemText;
+        }
+      }
+      if (gText) return gText;
+      if (gemText) return gemText;
+    } else if (hasGroq) {
+      try { return await askGroqBrain(historyMsgs); } catch (e) {}
+    } else if (hasGemini) {
+      try { return await askGeminiBrain(historyMsgs); } catch (e) {}
+    }
+
+    return await askFreeKnowledgeEngine(latestText);
   }
 
   // BRAIN 3: Free Zero-Key Live Knowledge Search (Wikipedia Summary API)
