@@ -720,4 +720,27 @@ Combine the best, most accurate points from both into ONE clear, concise, natura
     }
   })();
 
+
+  // Safe Wake hide (no DOM null crash) + clean BG voice trigger
+  (function setupSafeBgMode() {
+    const wakeEl = document.getElementById("wakeToggle");
+    if (wakeEl) wakeEl.style.display = "none";
+
+    const bgEl = document.getElementById("bgToggle");
+    if (bgEl && !bgEl.dataset.safeBgBound) {
+      bgEl.dataset.safeBgBound = "1";
+      bgEl.addEventListener("click", () => {
+        setTimeout(() => {
+          const isBgOn = bgEl.textContent.includes("ON");
+          const mBtn = document.getElementById("micBtn");
+          if (isBgOn && mBtn && !mBtn.classList.contains("listening")) {
+            mBtn.click();
+          } else if (!isBgOn && mBtn && mBtn.classList.contains("listening")) {
+            mBtn.click();
+          }
+        }, 300);
+      });
+    }
+  })();
+
 });
