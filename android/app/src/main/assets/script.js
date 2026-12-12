@@ -695,39 +695,27 @@ Combine the best, most accurate points from both into ONE clear, concise, natura
   renderSidebar();
   renderChat();
 
-  // Remove Wake button completely & auto-enable voice when BG is turned ON
-  (function setupCleanBgOnlyMode() {
+  
+
+
+  // Safe Wake hide (no DOM null crash) + clean BG voice trigger
+  (function setupSafeBgMode() {
     const wakeEl = document.getElementById("wakeToggle");
-    if (wakeEl) wakeEl.remove();
-    if (window.Android && window.Android.setWakeWordMode) {
-      window.Android.setWakeWordMode(false);
-    }
+    if (wakeEl) wakeEl.style.display = "none";
 
     const bgEl = document.getElementById("bgToggle");
-    if (bgEl && !bgEl.dataset.autoVoiceBound) {
-      bgEl.dataset.autoVoiceBound = "1";
+    if (bgEl && !bgEl.dataset.safeBgBound) {
+      bgEl.dataset.safeBgBound = "1";
       bgEl.addEventListener("click", () => {
         setTimeout(() => {
           const isBgOn = bgEl.textContent.includes("ON");
-          if (isBgOn) {
-            if (window.Android && window.Android.setWakeWordMode) {
-              window.Android.setWakeWordMode(false);
-            }
-            if (typeof isManualMicListening !== "undefined" && !isManualMicListening) {
-              const mBtn = document.getElementById("micBtn");
-              if (mBtn) mBtn.click();
-            } else if (window.Android && window.Android.startVoice) {
-              window.Android.startVoice();
-            }
-          } else {
-            if (typeof isManualMicListening !== "undefined" && isManualMicListening) {
-              const mBtn = document.getElementById("micBtn");
-              if (mBtn) mBtn.click();
-            } else if (window.Android && window.Android.stopVoice) {
-              window.Android.stopVoice();
-            }
+          const mBtn = document.getElementById("micBtn");
+          if (isBgOn && mBtn && !mBtn.classList.contains("listening")) {
+            mBtn.click();
+          } else if (!isBgOn && mBtn && mBtn.classList.contains("listening")) {
+            mBtn.click();
           }
-        }, 120);
+        }, 300);
       });
     }
   })();
