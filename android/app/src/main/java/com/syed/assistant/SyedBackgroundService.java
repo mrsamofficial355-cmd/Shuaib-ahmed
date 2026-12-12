@@ -107,7 +107,7 @@ public class SyedBackgroundService extends Service {
             : new Notification.Builder(this);
 
         return builder
-            .setContentTitle("SYED AI Online")
+            .setContentTitle("SYED Online")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pi)

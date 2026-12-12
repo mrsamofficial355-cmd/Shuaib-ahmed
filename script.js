@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let isSpeaking = false;
   let lastAnswerSource = "⚡ Groq";
 
-  const OMNI_SYSTEM_PROMPT = `You are SYED, an all-knowing, ultra-intelligent personal AI super-brain (inspired by J.A.R.V.I.S.).
+  const OMNI_SYSTEM_PROMPT = `You are SYED, an all-knowing, ultra-intelligent personal super-brain.
 You have deep, authoritative mastery across EVERY domain:
 1. Geopolitics, world history, international relations, and global economy.
 2. Stock market, finance, investments, trading concepts, and business strategy.
@@ -173,7 +173,7 @@ Rules:
       return "Bas aapke agle mission aur commands ka intezar kar raha hoon Boss. Bataiye kya karna hai?";
     }
     if (cmd.includes("kaun ho") || cmd.includes("who are you") || cmd.includes("tumhara naam")) {
-      return "Main SYED hoon Boss — aapka apna personal AI assistant, hamesha aapki service mein.";
+      return "Main SYED hoon Boss — aapka apna personal assistant, hamesha aapki service mein.";
     }
     if (cmd.includes("thank") || cmd.includes("shukriya") || cmd.includes("dhanyavad")) {
       return "Always ready for you Boss! Aur koi kaam ho toh bas boliye.";
@@ -475,7 +475,7 @@ Rules:
   async function askOmniBrain(historyMsgs, latestText) {
     if (/(kisne banaya|who made you|who is make you|who created you|tera malik|tumhara malik|creator|developer)/i.test(latestText || "")) {
       lastAnswerSource = "🧠 SYED Core";
-      return "Mujhe mere Boss Syed Shoaib Ahmed ne design aur develop kiya hai. Main aapka personal AI assistant SYED hoon!";
+      return "Mujhe mere Boss Syed Shoaib Ahmed ne design aur develop kiya hai. Main aapka personal assistant SYED hoon!";
     }
     const hasGroq = !!(GROQ_API_KEY || "").trim();
     const hasGemini = !!(GEMINI_API_KEY || "").trim();
