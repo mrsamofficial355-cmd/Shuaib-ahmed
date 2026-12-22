@@ -702,14 +702,14 @@ Combine the best, most accurate facts from both into ONE short, natural answer (
       updateStatus("COMMAND EXECUTED", true);
       session.msgs.push({ role: "ai", text: offlineReply }
     if (typeof routeCommandWithLLM === "function") {
-      const routedReply = await routeCommandWithLLM(text);
-      if (routedReply) {
-        session.msgs.push({ role: "ai", text: routedReply, source: "Action Router" });
-        saveSessions();
-        renderChat();
-        speak(routedReply);
-        return;
-      }
+      routeCommandWithLLM(text).then((routedReply) => {
+        if (routedReply) {
+          session.msgs.push({ role: "ai", text: routedReply, source: "Action Router" });
+          saveSessions();
+          renderChat();
+          speak(routedReply);
+        }
+      }).catch(() => {});
     });
       saveSessions();
       renderChat();
