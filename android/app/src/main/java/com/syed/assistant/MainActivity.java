@@ -384,6 +384,66 @@ public class MainActivity extends Activity implements RecognitionListener {
 
     
     @android.webkit.JavascriptInterface
+    
+    @android.webkit.JavascriptInterface
+    public String executeActionJson(String jsonStr) {
+        try {
+            org.json.JSONObject obj = new org.json.JSONObject(jsonStr);
+            String action = obj.optString("action", "").toLowerCase().trim();
+            String target = obj.optString("target", "").trim();
+            String text = obj.optString("text", "").trim();
+            String dir = obj.optString("direction", "down").trim();
+
+            switch (action) {
+                case "lock":
+                case "home":
+                case "back":
+                case "recents":
+                case "notifications":
+                case "quick_settings":
+                case "screenshot":
+                    boolean okG = SyedAccessibilityService.performGlobal(action);
+                    return okG ? "OK:" + action : "ERR:ACCESSIBILITY_OFF";
+                case "click_text":
+                    return SyedAccessibilityService.clickText(target) ? "OK:CLICK" : "ERR:NOT_FOUND";
+                case "type":
+                    return SyedAccessibilityService.typeText(text) ? "OK:TYPE" : "ERR:NO_INPUT";
+                case "scroll":
+                    return SyedAccessibilityService.scroll(dir) ? "OK:SCROLL" : "ERR:ACCESSIBILITY_OFF";
+                case "tap_xy":
+                    float x = (float) obj.optDouble("x", 0);
+                    float y = (float) obj.optDouble("y", 0);
+                    return SyedAccessibilityService.tapXY(x, y) ? "OK:TAP" : "ERR:ACCESSIBILITY_OFF";
+                case "read_screen":
+                    return SyedAccessibilityService.getScreenTextSummary();
+                case "send_photo":
+                    sendLatestPhotoWhatsApp(target);
+                    return "OK:SEND_PHOTO";
+                case "open_app":
+                    android.content.pm.PackageManager pm = getPackageManager();
+                    java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);
+                    String low = target.toLowerCase();
+                    for (android.content.pm.ApplicationInfo app : apps) {
+                        String lbl = pm.getApplicationLabel(app).toString().toLowerCase();
+                        if (lbl.contains(low) || lbl.replace(" ", "").contains(low.replace(" ", ""))) {
+                            android.content.Intent li = pm.getLaunchIntentForPackage(app.packageName);
+                            if (li != null) {
+                                li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(li);
+                                return "OK:OPEN_APP";
+                            }
+                        }
+                    }
+                    return "ERR:APP_NOT_FOUND";
+                default:
+                    return "ERR:UNKNOWN_ACTION";
+            }
+        } catch (Exception e) {
+            return "ERR:" + e.getMessage();
+        }
+    }
+
+    @android.webkit.JavascriptInterface
     public boolean lockPhoneNow() {
         return SyedAccessibilityService.lockDeviceNow();
     }

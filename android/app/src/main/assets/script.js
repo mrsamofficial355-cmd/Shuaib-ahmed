@@ -1,3 +1,12 @@
+
+  // --- Pin-to-Pin Android JSON Action Executor ---
+  function runPhoneAction(actionObj) {
+    if (window.Android && typeof window.Android.executeActionJson === "function") {
+      return window.Android.executeActionJson(JSON.stringify(actionObj));
+    }
+    return "ERR:NO_BRIDGE";
+  }
+
 document.addEventListener("DOMContentLoaded", () => {
   const input = document.getElementById("message");
   const messages = document.getElementById("messages");
