@@ -384,8 +384,6 @@ public class MainActivity extends Activity implements RecognitionListener {
 
     
     @android.webkit.JavascriptInterface
-    
-    @android.webkit.JavascriptInterface
     public String executeActionJson(String jsonStr) {
         try {
             org.json.JSONObject obj = new org.json.JSONObject(jsonStr);
