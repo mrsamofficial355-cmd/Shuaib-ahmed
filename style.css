@@ -560,3 +560,14 @@ html, body {
   50% { box-shadow: 0 0 38px rgba(255, 31, 61, 0.75); transform: scale(1.05); }
   100% { box-shadow: 0 0 18px rgba(255, 31, 61, 0.35); transform: scale(1); }
 }
+
+
+.voice-dot {
+  width: auto !important;
+  min-width: 44px;
+  height: 34px;
+  padding: 0 9px;
+  white-space: nowrap;
+  font-size: 11px !important;
+  font-weight: 600;
+}
