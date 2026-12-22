@@ -4,84 +4,156 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SYED</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div id="overlay" class="overlay"></div>
 
-  <div id="keyModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:999; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#0d131a; border:1px solid #00e5ff; border-radius:16px; padding:20px; width:100%; max-width:360px;">
-      <h3 style="margin-bottom:6px; font-size:17px; color:#00e5ff;">🧠 SYED Omni-Brain Keys</h3>
-      <p style="font-size:12px; color:#9ca3af; margin-bottom:12px;">Zero-error super fast brain ke liye Groq Key (gsk_...) ya Gemini Key (AIza...) dalein:</p>
-      
-      <label style="font-size:11px; color:#00e5ff; display:block; margin-bottom:4px;">1. Groq API Key (Fastest • Llama 70B • Free)</label>
-      <input id="groqKeyInput" type="text" placeholder="gsk_..." style="width:100%; background:#070a0e; border:1px solid #00e5ff; color:#fff; padding:10px; border-radius:10px; margin-bottom:12px; outline:none;">
+  <!-- Brain / API Keys Modal -->
+  <div id="keyModal" class="modal" style="display:none;">
+    <div class="modal-card">
+      <h3>SYED Brain Keys</h3>
+      <p>Fast responses aur action routing ke liye apni Groq (gsk_...) ya Gemini (AIza...) key dalein:</p>
 
-      <label style="font-size:11px; color:#38bdf8; display:block; margin-bottom:4px;">2. Gemini API Key (Backup Brain)</label>
-      <input id="apiKeyInput" type="text" placeholder="AIzaSy..." style="width:100%; background:#070a0e; border:1px solid #38bdf8; color:#fff; padding:10px; border-radius:10px; margin-bottom:14px; outline:none;">
+      <label>1. Groq API Key (Fastest)</label>
+      <input id="groqKeyInput" type="text" placeholder="gsk_...">
 
-      <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button type="button" id="closeKeyModal" style="background:#1c2530; color:#fff; border:none; padding:9px 16px; border-radius:10px;">Cancel</button>
-        <button type="button" id="saveKeyBtn" style="background:#00b8d4; color:#000; border:none; padding:9px 18px; border-radius:10px; font-weight:700;">Activate Brain</button>
+      <label>2. Gemini API Key (Backup)</label>
+      <input id="apiKeyInput" type="text" placeholder="AIzaSy...">
+
+      <div class="modal-actions">
+        <button type="button" id="closeKeyModal" class="btn-secondary">Cancel</button>
+        <button type="button" id="saveKeyBtn" class="btn-primary">Activate Brain</button>
       </div>
     </div>
   </div>
 
+  <!-- Left Slide-out Sidebar -->
   <aside id="sidebar" class="sidebar">
-    <div class="sidebar-header">
-      <h2>SYED</h2>
-      <button type="button" id="closeSidebar" class="icon-btn">✕</button>
+    <div class="sidebar-top">
+      <div class="nav-item active" onclick="document.getElementById('closeSidebar').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <span>Home</span>
+      </div>
+      <div class="nav-item" id="newChatBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+        <span>Projects</span>
+      </div>
+      <div class="nav-item" onclick="document.getElementById('message').value='Tasks dikhao'; document.getElementById('closeSidebar').click();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l2.5 2.5L16 9"/></svg>
+        <span>Tasks</span>
+      </div>
+      <div class="nav-item" onclick="document.getElementById('historyWrap').scrollIntoView({behavior:'smooth'})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>History</span>
+      </div>
+      <div class="nav-item" id="openKeyBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Brain Keys</span>
+      </div>
+      <div class="nav-item" onclick="document.getElementById('message').value='Phone status batao'; document.getElementById('closeSidebar').click();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 20V10M12 20V4M18 20v-6"/></svg>
+        <span>Stats</span>
+      </div>
     </div>
 
-    <button type="button" id="newChatBtn" class="new-chat-btn">+ New Mission / Task</button>
-    <button type="button" id="openKeyBtn" class="new-chat-btn" style="background:#101923; border:1px solid #00e5ff44; color:#00e5ff; margin-top:-10px;">🧠 Brain Keys (Groq + Gemini)</button>
-
-    <div class="history-section">
-      <p class="section-label">OMNI-BRAIN CAPABILITIES</p>
-      <div style="font-size:12px; color:#8fa3b8; background:#0b1117; padding:10px; border-radius:10px; border:1px solid #1b2836; margin-bottom:14px; line-height:1.6;">
-        • <b>Knowledge:</b> Geopolitics, Stock Market, Law, Space, History, Geography & All Languages<br>
-        • <b>Memory:</b> "Yaad rakho mera naam..."<br>
-        • <b>Phone Control:</b> Call, SMS, Alarm, Timer, Volume, Flashlight & Apps
-      </div>
-      <p class="section-label">MISSIONS HISTORY</p>
+    <div class="sidebar-history" id="historyWrap">
+      <div class="section-label">HISTORY</div>
       <div id="historyList" class="history-list"></div>
     </div>
 
-    <div class="sidebar-footer">
-      <button type="button" id="clearAll" class="clear-btn">🗑 Clear All Logs</button>
+    <div class="sidebar-bottom">
+      <div class="bg-row">
+        <span>BG Service</span>
+        <button type="button" id="bgToggle" class="toggle-pill" aria-label="Toggle Background Service"></button>
+      </div>
+      <button type="button" id="clearAll" class="clear-btn">Clear Logs</button>
+      <div class="sidebar-brand">
+        <span class="brand-red">SYED</span>
+        <span class="brand-ver">v1.0.0</span>
+      </div>
+      <button type="button" id="closeSidebar" class="hidden-close" aria-label="Close"></button>
     </div>
   </aside>
 
+  <!-- Main App Shell -->
   <div class="app">
+    <div class="ambient ambient-red"></div>
+    <div class="ambient ambient-blue"></div>
+
+    <!-- Top Bar -->
     <header class="top-bar">
-      <div class="left-header">
-        <button type="button" id="menuBtn" class="icon-btn">⋮</button>
-        <h1 id="chatTitle">SYED</h1>
-      </div>
-      <div style="display:flex; gap:5px; align-items:center;">
-        <button type="button" id="bgToggle" class="badge">🌐 BG</button><button type="button" id="voiceToggle" class="badge">🔊 ON</button>
-        <button type="button" id="liveBadge" class="badge">🧠 Brain</button>
-      </div>
+      <button type="button" id="menuBtn" class="icon-btn" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+
+      <h1 id="chatTitle" class="brand-logo">SYED</h1>
+
+      <button type="button" id="liveBadge" class="icon-btn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
     </header>
 
-    <div class="jarvis-hud">
-      <div id="arcCore" class="arc-reactor">
-        <div class="arc-inner"></div>
+    <!-- Center Hero HUD -->
+    <div class="hero-hud">
+      <div id="arcCore" class="s-emblem-ring">
+        <span class="s-emblem">S</span>
       </div>
-      <div id="statusText" class="status-text">OMNI-BRAIN ONLINE • READY BOSS</div>
+      <div class="greeting">Hello <span class="accent-red">Boss</span></div>
+      <div id="statusText" class="status-text">READY • TAP TO SPEAK</div>
     </div>
 
+    <!-- 4-Icon Quick Action Dock -->
+    <div class="quick-dock">
+      <button type="button" class="dock-btn" onclick="document.getElementById('message').focus();">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4L3.5 10.5l6.4-2.1L12 2z"/></svg>
+        <span>Search</span>
+      </button>
+      <div class="dock-sep"></div>
+      <button type="button" class="dock-btn" onclick="document.getElementById('message').value='Tasks '; document.getElementById('message').focus();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span>Tasks</span>
+      </button>
+      <div class="dock-sep"></div>
+      <button type="button" class="dock-btn" onclick="document.getElementById('menuBtn').click();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>History</span>
+      </button>
+      <div class="dock-sep"></div>
+      <button type="button" class="dock-btn" onclick="document.getElementById('message').value='call '; document.getElementById('message').focus();">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.6 1 1 0 0 1-.25 1L6.6 10.8z"/></svg>
+        <span>Phone</span>
+      </button>
+    </div>
+
+    <!-- Chat Messages Area -->
     <div id="messages">
-      <div class="ai-msg">Omni-Brain online Boss! Geopolitics, Stock Market, Law, Space, World Geography, Languages, ya Phone Control—jo poochna hai poochiye.</div>
+      <div class="ai-msg">Hello Boss! System ready hai — jo command dena hai bolo ya type karo.</div>
     </div>
 
+    <!-- Glowing Red Mic Orb -->
+    <div class="voice-orb-area">
+      <div class="side-orb"></div>
+      <button type="button" id="micBtn" class="mic-orb" aria-label="Speak">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-3.1A5 5 0 0 0 17 11z"/></svg>
+      </button>
+      <div class="side-orb"></div>
+    </div>
+    <div class="tap-hint">Tap to speak</div>
+
+    <!-- Bottom Input Bar -->
     <div class="input-bar">
-      <input id="message" type="text" placeholder="Ask anything or give command Boss..." autocomplete="off">
-      <button type="button" id="micBtn">🎤</button>
-      <button type="button" id="send">➤</button>
+      <button type="button" id="voiceToggle" class="voice-dot" aria-label="Toggle Voice">🔊</button>
+      <input id="message" type="text" placeholder="Type a message..." autocomplete="off">
+      <button type="button" id="send" class="send-orb" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>
+      </button>
     </div>
   </div>
 
-  <script src="script.js?v=7"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>
