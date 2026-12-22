@@ -700,22 +700,25 @@ Combine the best, most accurate facts from both into ONE short, natural answer (
     const offlineReply = handleOfflineCommand(text);
     if (offlineReply) {
       updateStatus("COMMAND EXECUTED", true);
-      session.msgs.push({ role: "ai", text: offlineReply }
-    if (typeof routeCommandWithLLM === "function") {
-      routeCommandWithLLM(text).then((routedReply) => {
-        if (routedReply) {
-          session.msgs.push({ role: "ai", text: routedReply, source: "Action Router" });
-          saveSessions();
-          renderChat();
-          speak(routedReply);
-        }
-      }).catch(() => {});
-    });
+      session.msgs.push({ role: "ai", text: offlineReply });
       saveSessions();
       renderChat();
       speakReply(offlineReply);
       setTimeout(() => updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled), 2000);
       return;
+    }
+
+    if (typeof routeCommandWithLLM === "function") {
+      const routedReply = await routeCommandWithLLM(text).catch(() => null);
+      if (routedReply) {
+        updateStatus("ACTION ROUTED", true);
+        session.msgs.push({ role: "ai", text: routedReply, source: "Action Router" });
+        saveSessions();
+        renderChat();
+        speakReply(routedReply);
+        setTimeout(() => updateStatus(wakeEnabled ? "WAKE WORD ACTIVE ('HEY SYED')" : "OMNI-BRAIN READY • BOSS", wakeEnabled), 2000);
+        return;
+      }
     }
 
     if (!navigator.onLine) {
