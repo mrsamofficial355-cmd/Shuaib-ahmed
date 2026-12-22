@@ -425,7 +425,8 @@ Rules:
       }
     }
 
-    if (cmd.startsWith("open ") || cmd.endsWith(" kholo") || cmd.endsWith(" open")) {
+    const isMultiStep = /\b(and|aur|play|search|bhej|send|msg|message|type|click|scroll|call|chalao|bajao)\b/i.test(cmd);
+    if (!isMultiStep && (cmd.startsWith("open ") || cmd.endsWith(" kholo") || cmd.endsWith(" open"))) {
       const appName = cmd.replace(/^open\s+/, "").replace(/\s+(kholo|open)$/, "").trim();
       if (appName && window.Android && window.Android.openSystemAction) {
         let res = window.Android.openSystemAction(appName);
