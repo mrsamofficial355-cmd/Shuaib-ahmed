@@ -136,14 +136,18 @@ public class SyedBackgroundService extends Service implements org.vosk.android.R
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         floatingOrb = new TextView(this);
         floatingOrb.setText("S");
-        floatingOrb.setTextColor(Color.parseColor("#00E5FF"));
-        floatingOrb.setTextSize(18f);
+        floatingOrb.setTextColor(Color.parseColor("#FF1E38"));
+        floatingOrb.setTextSize(20f);
+        floatingOrb.setTypeface(null, android.graphics.Typeface.BOLD);
         floatingOrb.setGravity(Gravity.CENTER);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            floatingOrb.setElevation(12f);
+        }
 
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(Color.parseColor("#CC07131E"));
-        circle.setStroke(4, Color.parseColor("#00E5FF"));
+        circle.setColor(Color.parseColor("#E60B0B0E"));
+        circle.setStroke(5, Color.parseColor("#FF1E38"));
         floatingOrb.setBackground(circle);
 
         int layoutFlag = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
