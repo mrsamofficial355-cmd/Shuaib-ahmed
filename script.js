@@ -1,5 +1,123 @@
 
   // --- Pin-to-Pin Android JSON Action Executor ---
+  
+  // --- Multi-Step LLM JSON Action Router ---
+  const ACTION_ROUTER_PROMPT = `You are SYED's Android Phone Control Router.
+When the user gives a phone control command (open app, lock, scroll, back, home, notifications, quick_settings, screenshot, click a button, type text, send latest gallery photo on WhatsApp, read screen), respond ONLY with valid JSON (no markdown, no extra text):
+{
+  "reply": "short Hinglish confirmation for the Boss",
+  "actions": [
+    { "action": "open_app|lock|home|back|recents|notifications|quick_settings|screenshot|click_text|type|scroll|tap_xy|send_photo|read_screen", "target": "", "text": "", "direction": "down", "delay": 700 }
+  ]
+}
+Rules:
+- Use "delay" (ms) between steps (e.g. 1200 after open_app, 500 after click_text/type).
+- If the user is asking a normal knowledge/chat question (NOT phone control), return:
+  { "reply": "your helpful Hinglish answer here", "actions": [] }
+- Always output strictly valid JSON.`;
+
+  async function executeActionSequence(actions) {
+    if (!Array.isArray(actions) || actions.length === 0) return [];
+    const results = [];
+    for (const step of actions) {
+      const waitMs = typeof step.delay === "number" ? step.delay : 600;
+      const res = runPhoneAction(step);
+      results.push({ step: step.action, result: res });
+      if (res === "ERR:ACCESSIBILITY_OFF") {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+    return results;
+  }
+
+  function parseRouterJson(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      const obj = JSON.parse(match[0]);
+      if (typeof obj === "object" && obj !== null) return obj;
+    } catch (e) {}
+    return null;
+  }
+
+  async function routeCommandWithLLM(userText) {
+    const groqKey = localStorage.getItem("syed_groq_key") || localStorage.getItem("groq_api_key") || "";
+    const geminiKey = localStorage.getItem("syed_gemini_key") || localStorage.getItem("gemini_api_key") || "";
+
+    const isLikelyAction = /(open|khol|lock|scroll|click|tap|press|type|likh|bhej|send|photo|whatsapp|youtube|back|peeche|home|screenshot|notification|settings|swipe|play|search|band|close)/i.test(userText);
+    if (!isLikelyAction) return null;
+    if (!groqKey && !geminiKey) return null;
+
+    let screenContext = "";
+    if (window.Android && typeof window.Android.executeActionJson === "function") {
+      try {
+        const s = window.Android.executeActionJson(JSON.stringify({ action: "read_screen" }));
+        if (s && !s.startsWith("ERR:")) screenContext = "\nCurrent screen text: " + s.slice(0, 600);
+      } catch (e) {}
+    }
+
+    const fullUserPrompt = userText + screenContext;
+    let rawReply = "";
+
+    try {
+      if (groqKey) {
+        const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + groqKey.trim()
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            temperature: 0.1,
+            messages: [
+              { role: "system", content: ACTION_ROUTER_PROMPT },
+              { role: "user", content: fullUserPrompt }
+            ]
+          })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          rawReply = data?.choices?.[0]?.message?.content || "";
+        }
+      } else if (geminiKey) {
+        const resp = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(geminiKey.trim()),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: ACTION_ROUTER_PROMPT }] },
+              contents: [{ role: "user", parts: [{ text: fullUserPrompt }] }],
+              generationConfig: { temperature: 0.1 }
+            })
+          }
+        );
+        if (resp.ok) {
+          const data = await resp.json();
+          rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        }
+      }
+    } catch (e) {
+      return null;
+    }
+
+    const parsed = parseRouterJson(rawReply);
+    if (!parsed) return null;
+
+    if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
+      const execResults = await executeActionSequence(parsed.actions);
+      const blocked = execResults.some((x) => x.result === "ERR:ACCESSIBILITY_OFF");
+      if (blocked) {
+        return "Boss, phone ki Settings > Accessibility > SYED on kar dein, phir yeh action chalega.";
+      }
+    }
+    return parsed.reply || null;
+  }
+
   function runPhoneAction(actionObj) {
     if (window.Android && typeof window.Android.executeActionJson === "function") {
       return window.Android.executeActionJson(JSON.stringify(actionObj));
@@ -582,7 +700,17 @@ Combine the best, most accurate facts from both into ONE short, natural answer (
     const offlineReply = handleOfflineCommand(text);
     if (offlineReply) {
       updateStatus("COMMAND EXECUTED", true);
-      session.msgs.push({ role: "ai", text: offlineReply });
+      session.msgs.push({ role: "ai", text: offlineReply }
+    if (typeof routeCommandWithLLM === "function") {
+      const routedReply = await routeCommandWithLLM(text);
+      if (routedReply) {
+        session.msgs.push({ role: "ai", text: routedReply, source: "Action Router" });
+        saveSessions();
+        renderChat();
+        speak(routedReply);
+        return;
+      }
+    });
       saveSessions();
       renderChat();
       speakReply(offlineReply);
